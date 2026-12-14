@@ -1,0 +1,7 @@
+import {create,inbox,read} from "./notifications.mjs";
+const el=id=>document.getElementById(id);
+const actors={member:{id:"m",verifiedMember:true,verifiedLegend:true},admin:{id:"a",verifiedAdmin:true},general:{id:"g",verifiedGeneralAdmin:true}};
+let rows=[["m","prayer_changed"],["m","church_news"],["m","legend_news"],["m","personal"],["a","admin_decision"],["g","admin_request"]].map(([recipientId,type],i)=>create({id:String(i),recipientId,type,eventId:"event-"+i,createdAt:new Date(Date.UTC(2026,0,1,12,i)).toISOString()}));
+const actor=()=>({authenticated:true,blocked:false,...actors[el("profile").value]});
+function render(){const items=inbox(actor(),rows);el("count").textContent=items.filter(x=>!x.readAt).length+" não lidas";el("list").replaceChildren();for(const item of items.filter(x=>!el("unread").checked||!x.readAt)){const b=document.createElement("button");b.type="button";b.className="action";b.style.cssText="width:100%;margin-top:10px;text-align:left";b.textContent=(item.readAt?"Lida · ":"Nova · ")+item.title+" — "+item.message;b.onclick=()=>{rows=read(actor(),rows,item.id,new Date().toISOString());render()};el("list").append(b)}}
+el("profile").onchange=render;el("unread").onchange=render;el("all").onclick=()=>{for(const item of inbox(actor(),rows))rows=read(actor(),rows,item.id,new Date().toISOString());render()};render();
