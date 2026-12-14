@@ -1,8 +1,8 @@
 -- Final activation regression: all newly implemented Legendario RPCs remain
 -- available to authenticated users after the production allowlist is applied.
 -- CI synthetic database only; never run this file against production.
-\\set ON_ERROR_STOP on
-\\i db/design-activation-allowlist.sql
+\set ON_ERROR_STOP on
+\i db/design-activation-allowlist.sql
 
 do $test$
 declare f text;
@@ -43,7 +43,7 @@ begin
 end
 $test$;
 
-\\i db/design-disable-new-api.sql
+\i db/design-disable-new-api.sql
 
 do $test$
 begin
