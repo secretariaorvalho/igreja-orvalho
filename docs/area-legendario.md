@@ -22,3 +22,6 @@ Cadastro: Nome Completo, Nº LGND, TOP, Data, Track, Cidade, UF, País. Data de 
 
 ## Layout aprovado
 Início com resumo e aniversariantes; perfil e histórico de TOPs em abas independentes, sem expandir a tela inicial; demais módulos em Mais. Laranja como cor principal e preto como base. #FF7900 é escolha provisória de implementação, não código oficial verificado. Manter histórico separado, filtros e consulta de outros meses previstos para integração.
+
+## Referência visual fornecida
+Imagem enviada pelo responsável: bandeira preta com silhueta de caminhante e palavra LEGENDARIOS sobre fundo laranja. Amostragem da imagem: RGB 254,70,14 (#FE460E); não equivale a confirmação de manual oficial. Usar a imagem sem redesenhar, no cabeçalho da área pessoal e administrativa, respeitando proporção. Upload do arquivo original ao repositório ainda pendente. Paleta atualizada. Ícone PWA geral continua IBO.
