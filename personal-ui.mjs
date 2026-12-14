@@ -1,4 +1,5 @@
 import {createIboApi} from './ibo-api.mjs';
+import {sortServedTops} from './top-history.mjs';
 // Intentionally disabled until explicit activation and verified server grants.
 const enabled=typeof window.supabase?.createClient==='function';
 const client=enabled?window.supabase?.createClient("https://vjctainlubvwtwbonwbu.supabase.co","sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr"):null;
@@ -17,8 +18,8 @@ function clear(){generation++;output?.replaceChildren();}
 function render(rows,key){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
+ if(key==='tops'){renderTopList(sortServedTops(rows));return;}
  for(const row of rows){
-  if(key==='tops'){renderTop(row);continue;}
   const item=document.createElement('dl');
   for(const [key,label] of Object.entries(labels)){
    if(!(key in row))continue;
@@ -39,15 +40,23 @@ function render(rows,key){
  }
 }
 
-function renderTop(row){
+function renderTopList(rows){
+ const count=document.createElement('p');count.className='top-history-count';count.textContent=rows.length+' '+(rows.length===1?'TOP servido':'TOPs servidos');output.append(count);
+ const list=document.createElement('div');list.className='top-history-list';output.append(list);
+ const nav=document.createElement('div');nav.className='top-history-pagination';output.append(nav);
+ const size=10;let page=0;const pages=Math.max(1,Math.ceil(rows.length/size));
+ function draw(){list.replaceChildren();nav.replaceChildren();for(const row of rows.slice(page*size,(page+1)*size))renderTop(row,list);if(pages===1)return;const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');prev.type=next.type='button';prev.textContent='Anterior';next.textContent='Próxima';label.textContent='Página '+(page+1)+' de '+pages;prev.disabled=page===0;next.disabled=page===pages-1;prev.onclick=()=>{if(page>0){page--;draw();}};next.onclick=()=>{if(page<pages-1){page++;draw();}};nav.append(prev,label,next);}
+ draw();
+}
+function renderTop(row,list){
  const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
  const fmt=v=>v?String(v).split('-').reverse().join('/'):'Não informado';
  const card=make('article',null,'top-history-card');
- const head=make('div',null,'top-history-heading');head.append(make('span','TOP '+row.top,'top-history-number'),make('span','Servo','top-history-badge'));card.append(head,make('h3',row.track),make('p',[row.city,row.uf,row.country].filter(Boolean).join(' · ')),make('p',fmt(row.top_date)+(row.top_end_date?' — '+fmt(row.top_end_date):''),'top-history-period'));
+ const head=make('div',null,'top-history-heading');head.append(make('span','TOP '+row.top,'top-history-number'));const detail=make('div',null,'top-history-detail');detail.append(make('h3',row.track),make('p',[row.city,row.uf,row.country].filter(Boolean).join(' · ')));card.append(head,detail,make('p',fmt(row.top_date)+(row.top_end_date&&row.top_end_date!==row.top_date?' — '+fmt(row.top_end_date):''),'top-history-period'));
  const roles=make('div',null,'top-history-roles');for(const role of row.served_roles||[])roles.append(make('span',role));if(!row.served_roles?.length)roles.append(make('small','Funções não informadas'));card.append(roles);
  const actions=make('div',null,'top-history-actions');
  const edit=make('button','Editar');edit.type='button';edit.onclick=()=>{if(!authorized||!topForm)return;resetTop();editingTop=row.id;for(const [k,v] of Object.entries({top:row.top,date:row.top_date,endDate:row.top_end_date,track:row.track,city:row.city,uf:row.uf,country:row.country})){topForm.elements.namedItem(k).value=v??'';}topForm.querySelectorAll('[name=servedRoles]').forEach(x=>x.checked=(row.served_roles||[]).includes(x.value));topForm.querySelector('h3').textContent='Editar TOP servido';topForm.querySelector('[type=submit]').textContent='Salvar alterações';topForm.hidden=false;topForm.scrollIntoView({block:'start'});};
- const del=make('button','Excluir','top-delete');del.type='button';del.onclick=()=>{if(!authorized||!confirm('Excluir este TOP do seu histórico?'))return;resetTop();topForm.hidden=true;mutate(del,()=>api.deleteTop(row.id),'tops');};actions.append(edit,del);card.append(actions);output.append(card);
+ const del=make('button','Excluir','top-delete');del.type='button';del.onclick=()=>{if(!authorized||!confirm('Excluir este TOP do seu histórico?'))return;resetTop();topForm.hidden=true;mutate(del,()=>api.deleteTop(row.id),'tops');};actions.append(edit,del);card.append(actions);list.append(card);
 }
 
 async function load(key){
