@@ -691,7 +691,7 @@
                         <div class="tabela-container">
                             <table>
                                 <thead>
-                                    <tr><th>Ministério</th><th>Membros</th><th>Ações</th></tr>
+                                    <tr><th>Ministério</th><th>Líder</th><th>Membros</th><th>Ações</th></tr>
                                 </thead>
                                 <tbody id="tabela-ministerios"></tbody>
                             </table>
@@ -859,7 +859,7 @@
                 <div class="form-grupo">
                     <label>Nome do ministério *</label>
                     <input type="text" id="ministerio-nome" required minlength="2" maxlength="60">
-                </div>
+                </div><div class="form-grupo" id="ministerio-lider-grupo"><label for="ministerio-lider">Líder do ministério</label><select id="ministerio-lider"><option value="">Sem líder definido</option></select></div>
                 <div class="botoes-modal">
                     <button type="button" class="botao botao-perigo" id="btn-apagar-ministerio" onclick="app.apagarMinisterio()" hidden>Apagar</button>
                     <button type="button" class="botao botao-secundario" onclick="app.fecharModalMinisterio()">Cancelar</button>
@@ -1776,7 +1776,7 @@
             // ---------- Listas de apoio (membros e células) ----------
             async carregarListas() {
                 const [m, c, mi] = await Promise.all([
-                    db.from('membros').select('id,nome,telefone').is('excluido_em', null).order('nome').limit(1000),
+                    db.from('membros').select('id,nome,telefone,situacao').is('excluido_em', null).order('nome').limit(1000),
                     db.from('celulas').select('id,nome').order('nome'),
                     db.from('ministerios').select('nome').order('nome')
                 ]);
@@ -1785,7 +1785,7 @@
                 const repetidos = {};
                 m.data.forEach(x => { const k = x.nome.trim().toLowerCase(); repetidos[k] = (repetidos[k] || 0) + 1; });
                 this.listaMembros = m.data.map(x => ({
-                    id: x.id,
+                    id: x.id, situacao: x.situacao,
                     rotulo: repetidos[x.nome.trim().toLowerCase()] > 1 ? `${x.nome} · ${x.telefone || 'sem telefone'}` : x.nome
                 }));
                 this.listaCelulas = c.data;
@@ -2095,7 +2095,7 @@
                 const admin = this.can('nd');
                 const podePedir = admin || this.can('np');
                 const [{ data, error }, ped] = await Promise.all([
-                    db.from('ministerios').select('nome').order('nome'),
+                    db.from('ministerios').select('nome,lider_id,lider:lider_id(nome,situacao,excluido_em)').order('nome'),
                     db.from('ministerio_pedidos').select('*').order('pedido_em', { ascending: false }).limit(60)
                 ]);
                 if (error) { this.toast('Erro ao carregar os ministérios.', true); return; }
@@ -2129,17 +2129,18 @@
                     db.from('membros').select('id', { count: 'exact', head: true }).eq('ministerio', x.nome).is('excluido_em', null)));
                 if (this.secaoAtual !== 'ministerios') return;
 
-                this.ministeriosTela = lista.map((x, i) => ({ nome: x.nome, total: contagens[i].count ?? 0 }));
+                this.ministeriosTela = lista.map((x, i) => ({ nome: x.nome, lider_id: x.lider_id, lider: x.lider, total: contagens[i].count ?? 0 }));
                 msgVazia.textContent = '';
                 tbody.innerHTML = this.ministeriosTela.map((x, i) => `
                     <tr>
                         <td class="col-nome" data-label="Ministério">${esc(x.nome)}</td>
+                        <td data-label="Líder">${x.nome === 'Nenhum' ? '—' : esc(x.lider?.nome || 'Sem líder definido')}${x.lider && (x.lider.situacao !== 'Ativo' || x.lider.excluido_em) ? ' (inativo)' : ''}</td>
                         <td data-label="Membros">${x.total}</td>
                         <td data-label="Ações">${x.nome === 'Nenhum'
                             ? '<span style="color:var(--cor-texto-luz);font-size:12px">Padrão, não pode ser alterado</span>'
                             : (!podePedir ? '—' : pendentes.some(p => p.nome_atual === x.nome)
                                 ? '<span style="color:var(--cor-visitante);font-size:12px">Pedido pendente</span>'
-                                : `<button class="botao botao-primario botao-pequeno" onclick="app.abrirMinisterio(${i})">${admin ? 'Renomear ou apagar' : 'Solicitar alteração'}</button>`)}</td>
+                                : `<button class="botao botao-primario botao-pequeno" onclick="app.abrirMinisterio(${i})">${admin ? 'Editar ministério' : 'Solicitar alteração'}</button>`)}</td>
                     </tr>`).join('');
             },
 
@@ -2148,6 +2149,7 @@
                 this.ajustarModalMinisterio();
                 document.getElementById('modal-ministerio-titulo').textContent = this.ehAdmin() ? 'Novo ministério' : 'Solicitar novo ministério';
                 document.getElementById('form-ministerio-dados').reset();
+                this.preencherLiderMinisterio(null);
                 document.getElementById('btn-apagar-ministerio').hidden = true;
                 document.getElementById('modal-ministerio').classList.add('aberto');
             },
@@ -2157,10 +2159,21 @@
                 if (!x || x.nome === 'Nenhum') return;
                 this.ministerioEditando = x;
                 this.ajustarModalMinisterio();
-                document.getElementById('modal-ministerio-titulo').textContent = this.ehAdmin() ? 'Renomear ministério' : 'Solicitar alteração';
+                document.getElementById('modal-ministerio-titulo').textContent = this.ehAdmin() ? 'Editar ministério' : 'Solicitar alteração';
                 document.getElementById('ministerio-nome').value = x.nome;
+                this.preencherLiderMinisterio(x.lider_id);
                 document.getElementById('btn-apagar-ministerio').hidden = false;
                 document.getElementById('modal-ministerio').classList.add('aberto');
+            },
+
+            preencherLiderMinisterio(id) {
+                const select = document.getElementById('ministerio-lider');
+                const active = (this.listaMembros || []).filter(x=>x.situacao==='Ativo');
+                select.innerHTML = '<option value="">Sem líder definido</option>' + active.map(x=>`<option value="${Number(x.id)}">${esc(x.rotulo)}</option>`).join('');
+                if(id && !active.some(x=>Number(x.id)===Number(id))) select.add(new Option('Líder anterior (não ativo)',String(id)));
+                select.value = id ? String(id) : '';
+                document.getElementById('ministerio-lider-grupo').hidden = !this.ehAdmin();
+                select.disabled = !this.ehAdmin();
             },
 
             ehAdmin() { return this.can('nd'); },
@@ -2218,9 +2231,11 @@
 
                 const btn = document.getElementById('btn-salvar-ministerio');
                 btn.disabled = true;
+                const lider = document.getElementById('ministerio-lider').value;
+                const dados = { nome, lider_id: lider ? Number(lider) : null };
                 const { error } = this.ministerioEditando
-                    ? await db.from('ministerios').update({ nome }).eq('nome', this.ministerioEditando.nome)
-                    : await db.from('ministerios').insert({ nome });
+                    ? await db.from('ministerios').update(dados).eq('nome', this.ministerioEditando.nome)
+                    : await db.from('ministerios').insert(dados);
                 btn.disabled = false;
 
                 if (error) {
