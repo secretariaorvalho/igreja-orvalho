@@ -44,3 +44,13 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=ibo-homologacao --branch=pwa-cloudflare-staging
+
+      - name: Verify published public routes and release
+        run: |
+          set -euo pipefail
+          base="https://ibo-homologacao.pages.dev"
+          for route in portal area-membro area-legendario content-management; do
+            curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 25 "$base/$route" -o "/tmp/$route.html"
+            grep -qi '<html' "/tmp/$route.html"
+          done
+          curl --fail --silent --show-error --retry 4 --retry-delay 3 "$base/release.js" | grep -F "$GITHUB_SHA"
