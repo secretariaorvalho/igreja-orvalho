@@ -4,6 +4,7 @@
 \set ON_ERROR_STOP off
 \i db/design-activation-allowlist.sql
 \set ON_ERROR_STOP on
+rollback;
 do $$ begin
  if has_function_privilege('authenticated','public.ibo_my_member()','EXECUTE') then raise exception 'Activation without general succeeded'; end if;
 end $$;
@@ -17,6 +18,7 @@ insert into ibo_next.accounts(user_id,tier) select id,case right(id::text,1) whe
 \set ON_ERROR_STOP off
 \i db/design-activation-allowlist.sql
 \set ON_ERROR_STOP on
+rollback;
 do $$ begin
  if has_function_privilege('authenticated','public.ibo_my_member()','EXECUTE') then raise exception 'Activation without previous role succeeded'; end if;
 end $$;
