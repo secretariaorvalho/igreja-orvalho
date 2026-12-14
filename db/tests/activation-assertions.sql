@@ -1,4 +1,4 @@
--- CI only. Synthetic identities are never production provisioning.
+-- CI only. Synthetic identities seed the admin-flow tests; never production.
 \set ON_ERROR_STOP on
 insert into auth.users select ('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,3) i;
 insert into auth.sessions select ('10000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid,('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,3) i;
@@ -11,22 +11,14 @@ insert into ibo_next.accounts(user_id,tier)
 select id,case right(id::text,1) when '1' then 'general' when '2' then 'admin' else 'common' end
 from auth.users where id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
 insert into ibo_next.legacy_admin_sync values('00000000-0000-0000-0000-000000000002','secretaria');
-\i db/design-activation-allowlist.sql
-do $$ begin
- if not has_function_privilege('authenticated','public.ibo_my_member()','EXECUTE') then raise exception 'Activation failed'; end if;
- if has_function_privilege('anon','public.ibo_my_member()','EXECUTE') then raise exception 'Anonymous access granted'; end if;
- if has_table_privilege('authenticated','ibo_next.accounts','SELECT') then raise exception 'Private table exposed'; end if;
-end $$;
-set role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-select set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000003"}',false);
-do $$ begin
- if public.ibo_can_create_common_user() then raise exception 'Common user elevated'; end if;
- begin perform public.ibo_decide_admin(1,true,'Teste'); raise exception 'Common user approved'; exception when raise_exception then if sqlerrm<>'Acesso negado' then raise; end if; end;
-end $$;
-reset role;
+-- Keep the new API disabled until the final, post-schema activation regression.
 \i db/design-disable-new-api.sql
 do $$ begin
- if has_function_privilege('authenticated','public.ibo_my_member()','EXECUTE') or has_schema_privilege('authenticated','ibo_next','USAGE') then raise exception 'Emergency shutdown failed'; end if;
- if (select count(*) from ibo_next.accounts)<>3 then raise exception 'Emergency shutdown lost data'; end if;
+ if has_function_privilege('authenticated','public.ibo_my_member()','EXECUTE')
+    or has_schema_privilege('authenticated','ibo_next','USAGE') then
+  raise exception 'New API must remain disabled before final activation';
+ end if;
+ if (select count(*) from ibo_next.accounts where user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003'))<>3 then
+  raise exception 'Synthetic activation fixtures missing';
+ end if;
 end $$;
