@@ -19,3 +19,6 @@ Aniversariantes: somente nome de exibição e dia/mês, conforme autorização. 
 
 ## Cadastro e histórico solicitados
 Cadastro: Nome Completo, Nº LGND, TOP, Data, Track, Cidade, UF, País. Data de nascimento adicionada para aniversariantes; aproveitar cadastro de membro quando vinculado, evitar duplicidade. Nº LGND deve ser texto para preservar zeros à esquerda. TOPs que servi: múltiplos registros com TOP, Data, Track, Cidade, UF, País; a repetição de Data foi interpretada provisoriamente como uma data única. Não sobrescrever TOP original. Inclusão pelo próprio Legendário, com regras de validação e eventual revisão a definir. País e UF não presumidos; UF adaptável a outros países. Aniversariantes: nome autorizado e dia/mês. Outros módulos anteriores permanecem como propostas, não exigências confirmadas. Persistência e autorização pendentes.
+
+## Layout aprovado
+Início com resumo e aniversariantes; perfil e histórico de TOPs em abas independentes, sem expandir a tela inicial; demais módulos em Mais. Laranja como cor principal e preto como base. #FF7900 é escolha provisória de implementação, não código oficial verificado. Manter histórico separado, filtros e consulta de outros meses previstos para integração.
