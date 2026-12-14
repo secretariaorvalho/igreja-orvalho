@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "Igreja Batista Orvalho - Gestão",
+  "name": "IBO - Igreja Batista Orvalho",
   "short_name": "IBO",
   "lang": "pt-BR",
-  "start_url": "./",
+  "start_url": "./portal.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0a1f26",
