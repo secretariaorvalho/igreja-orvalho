@@ -134,6 +134,7 @@ let pushGeneration=0;
 async function setupPushControl(){
  const g=++pushGeneration,central=protectedMain?.querySelector('.member-communication');if(!central)return;
  central.querySelector('[data-push-control]')?.remove();
+ protectedMain.querySelector('[data-push-welcome]')?.remove();
  const wrap=document.createElement('div');wrap.dataset.pushControl='';wrap.style.cssText='margin-top:12px;display:grid;gap:6px';
  const b=document.createElement('button');b.type='button';b.className='action';b.textContent='Ativar notificações no celular';b.disabled=true;
  const msg=document.createElement('small');msg.setAttribute('role','status');wrap.append(b,msg);central.append(wrap);
@@ -141,8 +142,8 @@ async function setupPushControl(){
  const result=await client.rpc('ibo_push_public_key');if(g!==pushGeneration||!authorized)return;
  if(result.error||!result.data){msg.textContent='Serviço de notificações indisponível.';return;}
  let active=await pushEnabled();if(g!==pushGeneration||!authorized)return;
- const sync=()=>{b.textContent=active?'Desativar notificações no celular':'Ativar notificações no celular';b.disabled=false;};sync();
- b.onclick=async()=>{if(!authorized)return;b.disabled=true;try{if(active){await disablePush(client);active=false;msg.textContent='Notificações desativadas neste dispositivo.';}else{await enablePush(client,result.data);active=true;msg.textContent='Notificações ativadas neste dispositivo.';}}catch(e){msg.textContent='Não foi possível concluir. Confira a permissão de notificações nos Ajustes do celular e tente novamente.';}finally{if(g===pushGeneration&&authorized)sync();}};
+ const welcome=document.createElement('section');welcome.dataset.pushWelcome='';welcome.className='member-card';welcome.style.cssText='margin:12px 0;padding:12px;display:grid;gap:8px';const intro=document.createElement('p');intro.textContent='Receba avisos de cultos e eventos mesmo com o aplicativo fechado.';const accept=document.createElement('button');accept.type='button';accept.className='action';accept.textContent='Permitir notificações';const later=document.createElement('button');later.type='button';later.className='action secondary';later.textContent='Agora não';welcome.append(intro,accept,later);const pref='ibo-push-optout';const optedOut=()=>{try{return localStorage.getItem(pref)==='1';}catch{return false;}};const remember=v=>{try{if(v)localStorage.setItem(pref,'1');else localStorage.removeItem(pref);}catch{}};const sync=()=>{b.textContent=active?'Desativar notificações no celular':'Ativar notificações no celular';b.disabled=false;accept.disabled=false;if(active||optedOut()||Notification.permission==='denied')welcome.remove();};sync();if(!active&&!optedOut()&&Notification.permission!=='denied'){const header=protectedMain.querySelector('.member-header');if(header)header.after(welcome);else protectedMain.prepend(welcome);}later.onclick=()=>{remember(true);welcome.remove();};accept.onclick=()=>{accept.disabled=true;b.click();};
+ b.onclick=async()=>{if(!authorized)return;b.disabled=true;try{if(active){await disablePush(client);active=false;remember(true);msg.textContent='Notificações desativadas neste dispositivo.';}else{await enablePush(client,result.data);active=true;remember(false);msg.textContent='Notificações ativadas neste dispositivo.';}}catch(e){msg.textContent='Não foi possível concluir. Confira a permissão de notificações nos Ajustes do celular e tente novamente.';intro.textContent=msg.textContent;}finally{if(g===pushGeneration&&authorized)sync();}};
 }
 let welcomeName='';
 function welcomeTitle(){return protectedMain?.querySelector('#member-result-title,#legend-result-title');}
