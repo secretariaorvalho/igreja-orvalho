@@ -12,6 +12,7 @@ self.addEventListener("push", event => {
   event.waitUntil((async () => {
     let data={};
     try { data=event.data?.json() || {}; } catch {}
+    if(!data || typeof data!=="object") data={};
     const tag=typeof data.id==="string" && /^[a-zA-Z0-9_-]{1,80}$/.test(data.id) ? "ibo-"+data.id : "ibo-update";
     const messages={
       agenda:["Bom dia, família IBO!","Confira a programação de hoje no aplicativo."],
@@ -19,7 +20,7 @@ self.addEventListener("push", event => {
       change:["Agenda atualizada","Confira as alterações na programação do IBO."]
     };
     const [title,body]=Object.hasOwn(messages,data.kind)?messages[data.kind]:["IBO","Você tem uma nova atualização no aplicativo."];
-    await self.registration.showNotification(title,{body,tag,icon:"./icons/icon-192.png",data:{destination:"portal.html"}});
+    await self.registration.showNotification(title,{body,tag,icon:"./icon-192.png",data:{destination:"portal.html"}});
   })());
 });
 self.addEventListener("notificationclick", event => {
