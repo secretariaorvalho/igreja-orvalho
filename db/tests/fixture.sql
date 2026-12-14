@@ -10,3 +10,6 @@ create table public.celulas(id bigint primary key,nome text);
 create table public.membros(id bigint primary key,nome text,data_nascimento date,telefone text,email text,celula_id bigint,ministerio text,situacao text,excluido_em timestamptz,genero text);
 create table public.permissoes_acesso(papel text,permissao text);
 insert into public.permissoes_acesso values('secretaria','mv');
+
+create role service_role nologin;
+create table public.perfis(user_id uuid primary key references auth.users(id),papel text not null default 'pendente');
