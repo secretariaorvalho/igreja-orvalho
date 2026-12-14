@@ -53,4 +53,13 @@ jobs:
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 25 "$base/$route" -o "/tmp/$route.html"
             grep -qi '<html' "/tmp/$route.html"
           done
-          curl --fail --silent --show-error --retry 4 --retry-delay 3 "$base/release.js" | grep -F "$GITHUB_SHA"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 -H 'Cache-Control: no-cache' "$base/release.js?release=$GITHUB_SHA&attempt=$attempt" -o /tmp/ibo-release.js && grep -Fq "$GITHUB_SHA" /tmp/ibo-release.js; then
+              echo "Published release verified: $GITHUB_SHA"
+              exit 0
+            fi
+            echo "Release not yet visible (attempt $attempt/12)"
+            if [ "$attempt" -lt 12 ]; then sleep 5; fi
+          done
+          echo "::error::Published release does not match expected commit $GITHUB_SHA"
+          exit 1
