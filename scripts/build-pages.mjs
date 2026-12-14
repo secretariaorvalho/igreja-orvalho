@@ -1,5 +1,6 @@
 // Static Pages artifact. No private schemas, tests, docs, or repo metadata.
 import {mkdir,copyFile,readdir,rm} from 'node:fs/promises';
+import {generateIcons} from './generate-icons.mjs';
 import {resolve,join} from 'node:path';
 const root=process.cwd(),out=resolve(root,'dist');
 await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
@@ -12,4 +13,5 @@ for(const entry of await readdir(root,{withFileTypes:true})){
   await copyFile(join(root,name),join(out,name));
  }
 }
+await generateIcons(out);
 console.log('Static build created:',(await readdir(out)).length,'files');
