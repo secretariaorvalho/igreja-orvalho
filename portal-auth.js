@@ -56,11 +56,12 @@
     ++revision; clear();
     try {
       // Stop deliveries to a shared device before ending the session.
-      if ("serviceWorker" in navigator) {
+      try { if ("serviceWorker" in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
         const sub = await reg?.pushManager?.getSubscription();
         if(sub){ const endpoint=sub.endpoint; if(!await sub.unsubscribe()) throw Error("push unsubscribe"); await client.rpc("ibo_remove_push_device",{p_endpoint:endpoint}).catch(()=>{}); }
       }
+      } catch { /* Push must not prevent logout. */ }
       const {error} = await client.auth.signOut({scope:"local"});
       if(error) throw error;
       await refresh();
