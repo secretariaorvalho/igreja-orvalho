@@ -1633,8 +1633,10 @@
 
             desenharAcessos() {
                 const sel = this.acessoSel;
-                const rot = { admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder' };
+                const rot = { general: 'Administrador Geral', admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder', membro: 'Membro' };
                 const desc = {
+                    general: 'Acesso administrativo geral, incluindo nomeação e revogação de administradores. Perfil protegido.',
+                    membro: 'Acesso à área pessoal mediante vínculo cadastral aprovado. Sem acesso administrativo por padrão.',
                     admin: 'Acesso administrativo. Nomeação e revogação de administradores dependem do administrador geral.',
                     secretaria: 'Rotina da secretaria.',
                     jornada: 'Cadastra membros e apaga visitantes sem aprovação (conforme as caixas).',
@@ -1643,11 +1645,16 @@
                 document.getElementById('acessos-chips').innerHTML = Object.keys(rot).map(k =>
                     `<button type="button" class="botao botao-secundario chip-acesso${k === sel ? ' ativo' : ''}" onclick="app.escolherAcesso('${k}')">${rot[k]}</button>`).join('');
                 document.getElementById('acessos-desc').textContent = desc[sel];
-                const trava = sel === 'admin';
-                const marcadas = trava ? null : this.acessosDados[sel];
+                const trava = ['admin','general','membro'].includes(sel) || this.perfil?.tier !== 'general';
+                const marcadas = ['admin','general'].includes(sel) ? new Set(GRUPOS_ACESSO.flatMap(g => g[1].map(i => i[0]))) : (this.acessosDados[sel] || new Set());
+                if (sel === 'membro') {
+                    document.getElementById('acessos-lista').innerHTML = '<div class="acessos-grupo"><h4>Área pessoal</h4><p>Meu perfil, célula, ministérios, agenda, aniversariantes, oração, comunicados e devocionais, conforme vínculo e permissões do sistema.</p><p>As permissões pessoais não são editáveis nesta tela legada.</p></div>';
+                    document.getElementById('btn-salvar-acessos').hidden = true;
+                    return;
+                }
                 document.getElementById('acessos-lista').innerHTML = GRUPOS_ACESSO.map(g => `
                     <div class="acessos-grupo"><h4>${esc(g[0])}</h4>
-                    ${g[1].map(i => `<label><input type="checkbox" data-perm-cod="${i[0]}" ${trava || marcadas.has(i[0]) ? 'checked' : ''} ${trava ? 'disabled' : ''}><span>${esc(i[1])}</span></label>`).join('')}
+                    ${g[1].map(i => `<label><input type="checkbox" data-perm-cod="${i[0]}" ${marcadas.has(i[0]) ? 'checked' : ''} ${trava ? 'disabled' : ''}><span>${esc(i[1])}</span></label>`).join('')}
                     </div>`).join('');
                 document.getElementById('btn-salvar-acessos').hidden = trava;
                 document.querySelectorAll('#acessos-lista input[data-perm-cod]').forEach(cb => {
@@ -1664,7 +1671,7 @@
             },
 
             async salvarAcessos() {
-                if (!this.perfil || this.perfil.papel !== 'admin' || this.acessoSel === 'admin') return;
+                if (!this.perfil || this.perfil.tier !== 'general' || !['secretaria','jornada','lider'].includes(this.acessoSel)) return;
                 const btn = document.getElementById('btn-salvar-acessos');
                 btn.disabled = true;
                 const { error } = await db.rpc('salvar_permissoes', { p_papel: this.acessoSel, p_permissoes: [...this.acessosDados[this.acessoSel]] });
