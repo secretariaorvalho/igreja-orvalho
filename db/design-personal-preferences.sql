@@ -1,0 +1,14 @@
+create function ibo_next.my_preferences() returns jsonb language sql stable security definer set search_path='' as $$ select jsonb_build_object('member_linked',exists(select 1 from ibo_next.my_member()),'legend_linked',exists(select 1 from ibo_next.my_legend()),'member_birthday',coalesce((select v.visible from ibo_next.member_birthday_visibility v join ibo_next.my_member() m on m.member_id=v.member_id),false),'legend_birthday',coalesce((select l.birthday_visible from ibo_next.legend_members l join ibo_next.my_legend() m on m.legend_id=l.id),false),'prayer',coalesce((select p.opted_in from ibo_next.prayer_participants p join ibo_next.my_member() m on m.member_id=p.member_id),false)) where ibo_next.actor_tier() is not null $$;
+create function ibo_next.set_preference(p_kind text,p_enabled boolean) returns boolean language plpgsql security definer set search_path='' as $$ declare m bigint; l bigint; begin
+if ibo_next.actor_tier() is null or p_enabled is null then raise exception 'Acesso negado'; end if;
+if p_kind in ('member_birthday','prayer') then
+select member_id into m from ibo_next.my_member(); if m is null then raise exception 'Vínculo necessário'; end if;
+if p_kind='member_birthday' then insert into ibo_next.member_birthday_visibility values(m,p_enabled) on conflict(member_id) do update set visible=excluded.visible;
+else perform pg_advisory_xact_lock(78260142); insert into ibo_next.prayer_participants values(m,p_enabled) on conflict(member_id) do update set opted_in=excluded.opted_in; end if;
+elsif p_kind='legend_birthday' then select legend_id into l from ibo_next.my_legend(); if l is null then raise exception 'Vínculo necessário'; end if; update ibo_next.legend_members set birthday_visible=p_enabled where id=l and user_id=auth.uid();
+else raise exception 'Preferência inválida'; end if;
+insert into ibo_next.audit(actor,action,subject) values(auth.uid(),'preference.'||p_kind,p_enabled::text); return true; end $$;
+create function public.ibo_my_preferences() returns jsonb language sql stable security invoker set search_path='' as $$ select ibo_next.my_preferences() $$;
+create function public.ibo_set_preference(p_kind text,p_enabled boolean) returns boolean language sql security invoker set search_path='' as $$ select ibo_next.set_preference(p_kind,p_enabled) $$;
+revoke all on function ibo_next.my_preferences(),ibo_next.set_preference(text,boolean),public.ibo_my_preferences(),public.ibo_set_preference(text,boolean) from public,anon,authenticated;
+grant execute on function ibo_next.my_preferences(),ibo_next.set_preference(text,boolean),public.ibo_my_preferences(),public.ibo_set_preference(text,boolean) to authenticated;
