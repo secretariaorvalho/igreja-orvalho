@@ -42,3 +42,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/design-content-bridge.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/content-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-admin-bridge.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-legacy-admin-guard.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-legacy-sync.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/legacy-sync-assertions.sql
