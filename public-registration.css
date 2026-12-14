@@ -1,0 +1,12 @@
+/* Public registration: shared IBO landscape and compact glass cards. */
+body.ibo-public-registration{background:#041f2c url('./ibo-landscape.svg') center/cover fixed no-repeat;color-scheme:dark;--cor-principal:#052a3c;--cor-accent:#81d9e8;--cor-fundo:#041f2c;--cor-card:#092f40;--cor-branco:#f4fbff;--cor-texto:#e2eff4;--cor-texto-luz:#b0cbd6;--cor-borda:#43899d;padding:24px 14px 40px}
+.ibo-public-registration .card{background:linear-gradient(145deg,#125269bd,#042b3df5);border:1px solid #59a6b6;border-radius:18px;padding:24px;max-width:480px;box-shadow:0 18px 50px #00131d99,inset 0 1px 12px #68d6e51a;backdrop-filter:blur(14px)}
+.ibo-public-registration .topo{margin-bottom:20px}
+.ibo-public-registration .gota img{display:block;width:48px;height:48px;margin:0 auto 10px}
+.ibo-public-registration h1{font-size:23px;letter-spacing:-.025em}
+.ibo-public-registration .form-grupo{margin-bottom:14px}
+.ibo-public-registration input:not([type=checkbox]),.ibo-public-registration select{min-width:0;background:#082631e8;border-color:#51889b;padding:11px 12px}
+.ibo-public-registration .botao:not(.link-novo){background:linear-gradient(#ff902e,#dc5108);border:1px solid #ffad69;color:#fff}
+.ibo-public-registration .botao:not(.link-novo):hover:not(:disabled){background:linear-gradient(#ffad54,#e86214)}
+.ibo-public-registration .rodape{color:#c2d8e1}
+@media(max-width:480px){body.ibo-public-registration{padding:16px 12px 28px;background-attachment:scroll}.ibo-public-registration .card{padding:19px 16px;border-radius:14px}.ibo-public-registration h1{font-size:21px}}
