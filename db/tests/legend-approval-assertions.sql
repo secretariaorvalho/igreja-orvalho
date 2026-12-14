@@ -7,6 +7,7 @@ insert into auth.sessions(id,user_id) select ('93000000-0000-0000-0000-000000000
 insert into ibo_next.accounts(user_id,tier) values('92000000-0000-0000-0000-000000000001','general'),('92000000-0000-0000-0000-000000000002','common'),('92000000-0000-0000-0000-000000000003','common');
 -- Simulate a direct registration created by the leadership before the user creates an account.
 insert into ibo_next.legend_groups(name) values('Grupo sintético 920');
+select set_config('ibo.test.group_id',(select id::text from ibo_next.legend_groups where name='Grupo sintético 920'),true);
 insert into ibo_next.legend_members(user_id,group_id,full_name,lgnd_number,top,top_date,top_end_date,track,city,country,birthday_visible,active,street,house_number)
 values(null,(select min(id) from ibo_next.legend_groups),'Cadastro direto da liderança','SIM-920','TOP direto','2019-01-01','2019-02-01','Track original','BH','Brasil',true,true,'Rua preservada','123');
 select set_config('ibo.test.direct_id',(select id::text from ibo_next.legend_members where lgnd_number='SIM-920' and user_id is null),true);
@@ -21,7 +22,7 @@ end $$;
 select set_config('request.jwt.claim.sub','92000000-0000-0000-0000-000000000001',true);
 select set_config('request.jwt.claims','{"session_id":"93000000-0000-0000-0000-000000000001"}',true);
 do $$ declare g bigint; v timestamptz; l bigint; begin
- select id into g from ibo_next.legend_groups where name='Grupo sintético 920';
+ g:=current_setting('ibo.test.group_id')::bigint;
  select updated_at into v from public.ibo_legend_pending() where user_id='92000000-0000-0000-0000-000000000002';
  if v is null then raise exception 'Pending request missing'; end if;
  begin perform public.ibo_legend_approve('92000000-0000-0000-0000-000000000002',g,v-interval '1 second'); raise exception 'Stale approval'; exception when raise_exception then if sqlerrm<>'Cadastro alterado ou inexistente' then raise; end if; end;
