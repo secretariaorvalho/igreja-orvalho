@@ -22,6 +22,9 @@ jobs:
           test -f dist/index.html
           test -f dist/manifest.webmanifest
           test -f dist/sw.js
+          test -f dist/icon-192.png
+          test -f dist/icon-512.png
+          test -f dist/apple-touch-icon.png
           test -f dist/_headers
           if find dist -type f | grep -E '\.(sql|env|md)$|/\.git|preview|rehearsal'; then
             echo "Private or development file in release"
