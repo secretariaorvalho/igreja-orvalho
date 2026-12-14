@@ -1,32 +1,39 @@
-# Permissões IBO — proposta de homologação
+# IBO — regras de acesso aprovadas (versão inicial, evolutiva)
 
-As permissões administrativas continuam no modelo existente (perfis e permissoes_acesso). Não se altera nenhum papel legado. As novas áreas usam concessões independentes e explícitas por UUID de auth.users, sem inferir autorização por e-mail, nome ou papel. Gestor Legendário exige concessão explícita da área legendario para acessar o portal dela; o papel de gestor não concede acesso administrativo da igreja. Administrador geral poderá administrar concessões futuramente, mas não ganha acesso automático às novas áreas nesta migração inicial. Nenhum usuário recebe concessões automaticamente.
+## Regras de negócio
+- Uma identidade autenticada por pessoa, com vínculos cumulativos.
+- Todo membro ativo e aprovado tem direito à área Membro após ativação da conta e vinculação segura ao cadastro existente. Não exigir concessão manual adicional.
+- Cadastro público permanece aguardando aprovação. A aprovação permite convite de ativação; a conta só é vinculada após verificação de identidade. Não associar automaticamente pelo nome ou e-mail informado no formulário. E-mail de autenticação deve ser verificado; prever fluxo assistido para quem não possui e-mail.
+- Legendários inicialmente membros da igreja; permitir também externos em integração. A associação Legendário é independente e aprovada por responsável. Ao tornar-se membro, preservar a mesma conta.
+- Gestor Legendário administra seu grupo, agendas, comunicados e inscrições, sem ganhar privilégios administrativos da igreja. Administrador geral tem acesso de gestão às três áreas.
+- Administrador geral não recebe um cadastro pessoal fictício: telas de perfil pessoal exibem somente o vínculo real da própria pessoa, se houver.
+- Secretaria, Jornada e líderes preservam integralmente as permissões legadas; não ganham privilégios Legendário automaticamente.
+- Visitantes e solicitantes pendentes não recebem acesso operacional automaticamente.
+- Membro vê somente seu próprio cadastro, agenda da igreja, célula, ministérios e demais conteúdos autorizados.
+- Legendário vê seu próprio perfil, agenda, aniversariantes, comunicados, encontros e conteúdo do grupo. Não ganha acesso a cadastros completos de terceiros.
+- Aniversariantes: nome de exibição e dia/mês, conforme autorização e preferências; não expor ano, endereço ou contatos.
+- Administração e concessões verificadas no banco, não apenas pela interface.
+
+## Implementação e segurança
+Inspecionar schema real, tipos de IDs, RLS, grants, gatilhos, funções de aprovação e criação de usuário antes de redigir migração executável. Modelar vínculo verificado entre auth.users e cadastro existente, associação Legendário independente e gestão do grupo. Permissão Membro derivada do estado ativo e não excluído do cadastro vinculado; Legendário derivada da associação ativa; administrador geral derivado de papel admin legado verificado no servidor. Bloqueios de sessão e revogação devem valer também em consultas diretas. Não modificar políticas legadas sem revisão e testes de regressão. Não disponibilizar tabelas pessoais em consultas amplas. Usar dados sintéticos em homologação.
+
+## Critérios de aceitação (pendentes)
+1. Anônimo ou cadastro aguardando aprovação não acessa módulos protegidos.
+2. Membro aprovado com conta vinculada vê seus dados sem concessão adicional.
+3. Aprovação sem vínculo verificado não permite reivindicar cadastro de terceiro.
+4. Membro inativado ou excluído perde acesso de membro.
+5. Legendário externo autorizado acessa somente o grupo.
+6. Legendário externo aprovado como membro mantém a mesma identidade e acumula acesso.
+7. Gestor Legendário gerencia o grupo, mas não a administração geral.
+8. Administrador geral gerencia as três áreas; perfil pessoal não representa terceiros.
+9. Secretaria, Jornada e líderes mantêm limites legados.
+10. Usuário não consegue ler dados pessoais de outro por URL, API ou UUID.
+11. Usuário não consegue elevar suas próprias permissões.
+12. Revogação impede consultas subsequentes; erro de rede não libera áreas.
+13. Aniversários respeitam autorização e minimização dos dados.
+14. Convite expirado ou reutilizado não ativa outra conta.
+15. Recuperação de senha e login compartilhado funcionam no novo domínio.
+16. Cadastro público e aprovação existentes continuam funcionando.
 
 ## Implantação
-1. Inspecionar esquema, grants, políticas e gatilhos reais em ambiente de homologação separado; confirmar compatibilidade.
-2. Executar db/001_area_acessos.sql somente em homologação.
-3. Criar contas sintéticas e conceder permissões por operador privilegiado. Nunca usar dados reais para teste.
-4. Executar a matriz abaixo via API com JWTs de teste; validar também o sistema legado.
-5. Implementar políticas específicas de cada tabela de conteúdo antes de liberar qualquer dado ou operação. O acesso ao portal não substitui RLS.
-6. Homologar revogação, expiração de sessão e recuperação de senha. Só depois planejar aplicação em produção com backup e aprovação.
-
-## Matriz de aceitação (não executada)
-| Cenário | Resultado esperado |
-|---|---|
-| Anônimo consulta ibo_area_acessos | Negado |
-| Usuário A consulta concessões | Somente linhas de A |
-| A filtra pelo UUID de B | Zero linhas |
-| A tenta inserir, editar ou apagar concessão | Negado |
-| A tem apenas membro | Não tem acesso Legendário |
-| A tem apenas legendario | Não tem acesso Membro nem ganha administração |
-| A possui ambas as concessões | Ambas reconhecidas |
-| A possui gestor_legendario sem legendario | Não abre área Legendário |
-| Usuário sem concessões | Nenhuma nova área |
-| Revogação durante sessão | Nova consulta não retorna concessão |
-| Admin/secretaria/jornada/lider legados | Permissões anteriores inalteradas |
-| Erro de consulta ou rede | Nenhuma nova área liberada |
-
-## Reversão
-Antes de existir conteúdo dependente, desabilitar o portal novo e remover apenas a tabela nova em uma migração de reversão revisada. Não usar CASCADE nem tocar nas tabelas legadas. Depois de haver concessões reais, preservar/exportar dados antes de qualquer reversão.
-
-Estado: proposta de código, não aplicada nem validada no PostgreSQL.
+A proposta SQL anterior foi retirada por não representar estas regras. Não executar db/001_area_acessos.sql. Preparar nova migração após inspeção do Supabase; homologar isoladamente com backup, regressão e plano de reversão antes da aplicação em produção. Nenhuma alteração no banco foi realizada.
