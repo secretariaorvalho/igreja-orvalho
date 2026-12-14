@@ -48,3 +48,5 @@ body.member-home .member-results.personal-welcome,body.legend-page .legend-live.
 .personal-welcome h2{margin-top:0;margin-bottom:7px}
 .personal-welcome [data-personal-status]{margin:0;line-height:1.4}
 @media(max-width:480px){body.member-home .member-header.member-header-compact,body.legend-page .member-header.member-header-compact{column-gap:8px;padding-top:7px;margin-bottom:8px}.member-header-compact h1{font-size:clamp(19px,5.4vw,26px)!important}.member-header-compact .member-utility a{font-size:12px}body.member-home .member-results.personal-welcome,body.legend-page .legend-live.personal-welcome{padding:12px 14px;margin-bottom:10px}}
+
+.devotional-feed{display:grid;gap:16px;min-width:0}.devotional-card{border:1px solid #496971;border-radius:14px;padding:16px;min-width:0}.devotional-card h3{margin:5px 0 12px;line-height:1.3}.devotional-meta{font-size:12px;opacity:.8;margin:0}.devotional-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;margin:0}
