@@ -63,7 +63,7 @@ async function mutate(button,action,key){
 }
 if(root){
  const form=root.querySelector('[data-top-form]');
- if(form){form.querySelectorAll('input,button').forEach(x=>x.disabled=true);
+ if(form){form.addEventListener('ibo-new-top',resetTop);form.querySelectorAll('input,button').forEach(x=>x.disabled=true);
  form.addEventListener('submit',async e=>{e.preventDefault();if(!authorized)return;const feedback=form.querySelector('[data-top-feedback]');const formData=new FormData(form);const data=Object.fromEntries(formData);data.servedRoles=formData.getAll('servedRoles');const button=form.querySelector('button');const current=generation;const say=message=>{if(feedback)feedback.textContent=message;else status.textContent=message;};if(!data.date||!data.endDate||data.endDate<data.date){say('Informe um período válido.');return;}if(!data.servedRoles.length){say('Selecione pelo menos uma função.');return;}button.disabled=true;say('Salvando...');try{const linked=await api.legend();if(current!==generation)return;if(!linked.length)throw Error('Vínculo ausente');const id=editingTop===null?await api.addTop(data):await api.editTop(editingTop,data);if(!id)throw Error('Sem confirmação');if(current!==generation)return;resetTop();form.hidden=true;await load('tops');status.textContent='TOP salvo com sucesso.';}catch{if(current===generation)say('Não foi possível salvar. Confira o vínculo, o período e se o TOP já foi cadastrado.');}finally{if(authorized)button.disabled=false;}});}
 
  root.addEventListener('ibo-legend-saved',()=>load('legend'));
