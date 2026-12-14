@@ -22,6 +22,8 @@ export function createIboApi(client,{enabled=false}={}){
   memberBirthdays:n=>call('ibo_member_birthdays',{p_month:month(n)}),
   legendBirthdays:n=>call('ibo_legend_birthdays',{p_month:month(n)}),
   notifications:()=>call('ibo_my_notifications'),
-  readNotification:id=>call('ibo_read_notification',{p_id:id})
+  readNotification:id=>call('ibo_read_notification',{p_id:id}),
+  content:(audience,kind)=>{if(!['church','legend'].includes(audience)||!['event','announcement','devotional'].includes(kind))throw Error('Filtro inválido.');return call('ibo_list_content',{p_audience:audience,p_kind:kind});},
+  registerEvent:(id,cancel=false)=>call('ibo_register_event',{p_id:id,p_cancel:cancel})
  });
 }
