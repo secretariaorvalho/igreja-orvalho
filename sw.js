@@ -19,19 +19,23 @@ self.addEventListener("push", event => {
       reminder:["Falta pouco!","Confira o próximo evento na agenda do IBO."],
       change:["Agenda atualizada","Confira as alterações na programação do IBO."],
       church_birthday:["Aniversariantes de hoje","Celebre com os irmãos que fazem aniversário hoje!"],
-      legend_birthday:["Aniversariantes de hoje","Celebre com os Legendários que fazem aniversário hoje!"]
+      legend_birthday:["Aniversariantes de hoje","Celebre com os Legendários que fazem aniversário hoje!"],
+      church_devotional:["Novo devocional","Reserve um momento para a Palavra de Deus."],
+      legend_devotional:["Novo devocional","Reserve um momento para a Palavra de Deus."],
+      church_news:["Novo comunicado","Confira o novo comunicado da igreja."],
+      legend_news:["Novo comunicado","Confira o novo comunicado dos Legendários."]
     };
     const [fallbackTitle,fallbackBody]=Object.hasOwn(messages,data.kind)?messages[data.kind]:["IBO","Você tem uma nova atualização no aplicativo."];
     const eventMessage=data.kind==="agenda"||data.kind==="reminder";
     const title=eventMessage&&typeof data.title==="string"&&data.title.trim()?data.title.trim().slice(0,100):fallbackTitle;
     const body=eventMessage&&typeof data.body==="string"&&data.body.trim()?data.body.trim().slice(0,240):fallbackBody;
-    await self.registration.showNotification(title,{body,tag,icon:"./icon-192.png",data:{destination:data.kind==="church_birthday"?"area-membro.html?section=memberBirthdays":data.kind==="legend_birthday"?"area-legendario.html?section=legendBirthdays":eventMessage||data.kind==="change"?(data.audience==="legend"?"area-legendario.html?section=events":"area-membro.html?section=events")+(typeof data.eventId==="string"&&/^[1-9][0-9]{0,18}$/.test(data.eventId)?"&event="+data.eventId:""):"portal.html"}});
+    await self.registration.showNotification(title,{body,tag,icon:"./icon-192.png",data:{destination:data.kind==="church_devotional"?"area-membro.html?section=devotionals":data.kind==="legend_devotional"?"area-legendario.html?section=devotionals":data.kind==="church_news"?"area-membro.html?section=announcements":data.kind==="legend_news"?"area-legendario.html?section=announcements":data.kind==="church_birthday"?"area-membro.html?section=memberBirthdays":data.kind==="legend_birthday"?"area-legendario.html?section=legendBirthdays":eventMessage||data.kind==="change"?(data.audience==="legend"?"area-legendario.html?section=events":"area-membro.html?section=events")+(typeof data.eventId==="string"&&/^[1-9][0-9]{0,18}$/.test(data.eventId)?"&event="+data.eventId:""):"portal.html"}});
   })());
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const allowed=["portal.html","area-membro.html?section=events","area-legendario.html?section=events","area-membro.html?section=memberBirthdays","area-legendario.html?section=legendBirthdays"];
+    const allowed=["portal.html","area-membro.html?section=events","area-legendario.html?section=events","area-membro.html?section=memberBirthdays","area-legendario.html?section=legendBirthdays","area-membro.html?section=devotionals","area-legendario.html?section=devotionals","area-membro.html?section=announcements","area-legendario.html?section=announcements"];
     const destination=event.notification.data?.destination;
     const url=new URL((allowed.includes(destination)||(typeof destination==="string"&&/^area-(membro|legendario)\.html\?section=events&event=[1-9][0-9]{0,18}$/.test(destination)))?destination:"portal.html",self.registration.scope).href;
     const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
