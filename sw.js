@@ -23,13 +23,15 @@ self.addEventListener("push", event => {
     const eventMessage=data.kind==="agenda"||data.kind==="reminder";
     const title=eventMessage&&typeof data.title==="string"&&data.title.trim()?data.title.trim().slice(0,100):fallbackTitle;
     const body=eventMessage&&typeof data.body==="string"&&data.body.trim()?data.body.trim().slice(0,240):fallbackBody;
-    await self.registration.showNotification(title,{body,tag,icon:"./icon-192.png",data:{destination:"portal.html"}});
+    await self.registration.showNotification(title,{body,tag,icon:"./icon-192.png",data:{destination:eventMessage||data.kind==="change"?(data.audience==="legend"?"area-legendario.html?section=events":"area-membro.html?section=events"):"portal.html"}});
   })());
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const url=new URL("portal.html",self.registration.scope).href;
+    const allowed=["portal.html","area-membro.html?section=events","area-legendario.html?section=events"];
+    const destination=event.notification.data?.destination;
+    const url=new URL(allowed.includes(destination)?destination:"portal.html",self.registration.scope).href;
     const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
     const existing=windows.find(c=>c.url===url);
     if(existing) return existing.focus();
