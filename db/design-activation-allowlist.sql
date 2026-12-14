@@ -26,6 +26,17 @@ grant execute on function ibo_next.list_admin_requests() to authenticated;
 grant execute on function ibo_next.request_admin(uuid,text,text) to authenticated;
 grant execute on function ibo_next.decide_admin(bigint,boolean,text) to authenticated;
 grant execute on function ibo_next.actor_tier() to authenticated;
+-- Legendario direct registration and role catalog (private implementation + public RPC wrappers).
+grant execute on function ibo_next.legend_direct_access() to authenticated;
+grant execute on function ibo_next.legend_direct_list() to authenticated;
+grant execute on function ibo_next.legend_direct_save(bigint,jsonb) to authenticated;
+grant execute on function ibo_next.legend_role_list() to authenticated;
+grant execute on function ibo_next.legend_role_save(bigint,text,boolean) to authenticated;
+-- TOP history with the selected role catalog.
+grant execute on function ibo_next.add_served_top_roles(text,date,date,text,text,text,text,text[]) to authenticated;
+grant execute on function ibo_next.my_served_top_roles() to authenticated;
+grant execute on function ibo_next.edit_served_top(bigint,text,date,date,text,text,text,text,text[]) to authenticated;
+grant execute on function ibo_next.delete_served_top(bigint) to authenticated;
 revoke all on function public.ibo_my_member() from public,anon,authenticated;
 grant execute on function public.ibo_my_member() to authenticated;
 revoke all on function public.ibo_my_legend() from public,anon,authenticated;
@@ -56,4 +67,23 @@ revoke all on function public.ibo_decide_admin(bigint,boolean,text) from public,
 grant execute on function public.ibo_decide_admin(bigint,boolean,text) to authenticated;
 revoke all on function public.ibo_can_create_common_user() from public,anon,authenticated;
 grant execute on function public.ibo_can_create_common_user() to authenticated;
+-- Public RPC wrappers used by the management screen and member app.
+revoke all on function public.ibo_legend_direct_access() from public,anon,authenticated;
+grant execute on function public.ibo_legend_direct_access() to authenticated;
+revoke all on function public.ibo_legend_direct_list() from public,anon,authenticated;
+grant execute on function public.ibo_legend_direct_list() to authenticated;
+revoke all on function public.ibo_legend_direct_save(bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.ibo_legend_direct_save(bigint,jsonb) to authenticated;
+revoke all on function public.ibo_legend_role_list() from public,anon,authenticated;
+grant execute on function public.ibo_legend_role_list() to authenticated;
+revoke all on function public.ibo_legend_role_save(bigint,text,boolean) from public,anon,authenticated;
+grant execute on function public.ibo_legend_role_save(bigint,text,boolean) to authenticated;
+revoke all on function public.ibo_add_served_top_roles(text,date,date,text,text,text,text,text[]) from public,anon,authenticated;
+grant execute on function public.ibo_add_served_top_roles(text,date,date,text,text,text,text,text[]) to authenticated;
+revoke all on function public.ibo_my_served_top_roles() from public,anon,authenticated;
+grant execute on function public.ibo_my_served_top_roles() to authenticated;
+revoke all on function public.ibo_edit_served_top(bigint,text,date,date,text,text,text,text,text[]) from public,anon,authenticated;
+grant execute on function public.ibo_edit_served_top(bigint,text,date,date,text,text,text,text,text[]) to authenticated;
+revoke all on function public.ibo_delete_served_top(bigint) from public,anon,authenticated;
+grant execute on function public.ibo_delete_served_top(bigint) to authenticated;
 commit;
