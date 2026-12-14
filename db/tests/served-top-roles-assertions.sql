@@ -9,6 +9,7 @@ rollback;
 
 -- Dynamic catalog regression: added/renamed/deactivated roles must work for TOP history.
 begin;
+grant usage on schema ibo_next to authenticated;
 insert into auth.users(id) values('96000000-0000-0000-0000-000000000001'),('96000000-0000-0000-0000-000000000002');
 insert into auth.sessions(id,user_id) values('96100000-0000-0000-0000-000000000001','96000000-0000-0000-0000-000000000001'),('96100000-0000-0000-0000-000000000002','96000000-0000-0000-0000-000000000002');
 insert into ibo_next.accounts(user_id,tier) values('96000000-0000-0000-0000-000000000001','general'),('96000000-0000-0000-0000-000000000002','common');
