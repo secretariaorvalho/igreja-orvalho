@@ -6,16 +6,19 @@ const api=createIboApi(client,{enabled});
 const root=document.querySelector('[data-ibo-personal]');
 const status=root?.querySelector('[data-personal-status]');
 const output=root?.querySelector('[data-output]');
-let generation=0,authorized=false;
+let generation=0,authorized=false,editingTop=null;
+const topForm=root?.querySelector('[data-top-form]');
+function resetTop(){editingTop=null;if(topForm){topForm.reset();topForm.querySelector('h3').textContent='Registrar TOP servido';topForm.querySelector('[type=submit]').textContent='Salvar TOP';}}
 const labels={profile_status:'Situação',title:'Título',body:'Conteúdo',starts_at:'Início',ends_at:'Término',location:'Local',full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data inicial',top_end_date:'Data final',served_roles:'Funções servidas',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
 const month=()=>Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
 const audience=document.body.classList.contains('legend-page')?'legend':'church';
 const readers={events:()=>api.content(audience,'event'),announcements:()=>api.content(audience,'announcement'),devotionals:()=>api.content(audience,'devotional'),member:()=>api.member(),legend:async()=>{const active=await api.legend();const before=await client.auth.getUser();if(before.error||!before.data?.user?.id)throw Error('Sessão inválida');const pending=await client.rpc('ibo_my_legend_profile_request');const after=await client.auth.getUser();if(pending.error||after.error||after.data?.user?.id!==before.data.user.id)throw Error('Sessão inválida');return pending.data?[{...pending.data,profile_status:'Aguardando aprovação'}]:active.map(x=>({...x,profile_status:'Cadastro aprovado'}));},tops:()=>api.tops(),prayer:()=>api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
 function clear(){generation++;output?.replaceChildren();}
-function render(rows){
+function render(rows,key){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
  for(const row of rows){
+  if(key==='tops'){renderTop(row);continue;}
   const item=document.createElement('dl');
   for(const [key,label] of Object.entries(labels)){
    if(!(key in row))continue;
@@ -35,10 +38,22 @@ function render(rows){
   output.append(item);
  }
 }
+
+function renderTop(row){
+ const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
+ const fmt=v=>v?String(v).split('-').reverse().join('/'):'Não informado';
+ const card=make('article',null,'top-history-card');
+ const head=make('div',null,'top-history-heading');head.append(make('span','TOP '+row.top,'top-history-number'),make('span','Servo','top-history-badge'));card.append(head,make('h3',row.track),make('p',[row.city,row.uf,row.country].filter(Boolean).join(' · ')),make('p',fmt(row.top_date)+(row.top_end_date?' — '+fmt(row.top_end_date):''),'top-history-period'));
+ const roles=make('div',null,'top-history-roles');for(const role of row.served_roles||[])roles.append(make('span',role));if(!row.served_roles?.length)roles.append(make('small','Funções não informadas'));card.append(roles);
+ const actions=make('div',null,'top-history-actions');
+ const edit=make('button','Editar');edit.type='button';edit.onclick=()=>{if(!authorized||!topForm)return;resetTop();editingTop=row.id;for(const [k,v] of Object.entries({top:row.top,date:row.top_date,endDate:row.top_end_date,track:row.track,city:row.city,uf:row.uf,country:row.country})){topForm.elements.namedItem(k).value=v??'';}topForm.querySelectorAll('[name=servedRoles]').forEach(x=>x.checked=(row.served_roles||[]).includes(x.value));topForm.querySelector('h3').textContent='Editar TOP servido';topForm.querySelector('[type=submit]').textContent='Salvar alterações';topForm.hidden=false;topForm.scrollIntoView({block:'start'});};
+ const del=make('button','Excluir','top-delete');del.type='button';del.onclick=()=>{if(!authorized||!confirm('Excluir este TOP do seu histórico?'))return;resetTop();topForm.hidden=true;mutate(del,()=>api.deleteTop(row.id),'tops');};actions.append(edit,del);card.append(actions);output.append(card);
+}
+
 async function load(key){
  if(!authorized||!readers[key])return;
  clear();const current=generation;status.textContent='Consultando...';
- try{const rows=await readers[key]();if(current!==generation)return;render(rows);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':rows.length?'Consulta concluída.':'Nenhum registro disponível.';}
+ try{const rows=await readers[key]();if(current!==generation)return;render(rows,key);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':rows.length?'Consulta concluída.':'Nenhum registro disponível.';}
  catch{if(current===generation){clear();status.textContent='Não foi possível consultar. Verifique sua sessão e autorização.';}}
 }
 async function mutate(button,action,key){
@@ -49,11 +64,11 @@ async function mutate(button,action,key){
 if(root){
  const form=root.querySelector('[data-top-form]');
  if(form){form.querySelectorAll('input,button').forEach(x=>x.disabled=true);
- form.addEventListener('submit',async e=>{e.preventDefault();if(!authorized)return;const feedback=form.querySelector('[data-top-feedback]');const formData=new FormData(form);const data=Object.fromEntries(formData);data.servedRoles=formData.getAll('servedRoles');const button=form.querySelector('button');const current=generation;const say=message=>{if(feedback)feedback.textContent=message;else status.textContent=message;};if(!data.date||!data.endDate||data.endDate<data.date){say('Informe um período válido.');return;}if(!data.servedRoles.length){say('Selecione pelo menos uma função.');return;}button.disabled=true;say('Salvando...');try{const linked=await api.legend();if(current!==generation)return;if(!linked.length)throw Error('Vínculo ausente');const id=await api.addTop(data);if(!id)throw Error('Sem confirmação');if(current!==generation)return;form.reset();say('TOP registrado com sucesso.');await load('tops');}catch{if(current===generation)say('Não foi possível salvar. Confira o vínculo, o período e se o TOP já foi cadastrado.');}finally{if(authorized)button.disabled=false;}});}
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!authorized)return;const feedback=form.querySelector('[data-top-feedback]');const formData=new FormData(form);const data=Object.fromEntries(formData);data.servedRoles=formData.getAll('servedRoles');const button=form.querySelector('button');const current=generation;const say=message=>{if(feedback)feedback.textContent=message;else status.textContent=message;};if(!data.date||!data.endDate||data.endDate<data.date){say('Informe um período válido.');return;}if(!data.servedRoles.length){say('Selecione pelo menos uma função.');return;}button.disabled=true;say('Salvando...');try{const linked=await api.legend();if(current!==generation)return;if(!linked.length)throw Error('Vínculo ausente');const id=editingTop===null?await api.addTop(data):await api.editTop(editingTop,data);if(!id)throw Error('Sem confirmação');if(current!==generation)return;resetTop();form.hidden=true;await load('tops');status.textContent='TOP salvo com sucesso.';}catch{if(current===generation)say('Não foi possível salvar. Confira o vínculo, o período e se o TOP já foi cadastrado.');}finally{if(authorized)button.disabled=false;}});}
 
  root.addEventListener('ibo-legend-saved',()=>load('legend'));
- root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>load(b.dataset.read));});
+ root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>{resetTop();load(b.dataset.read);});});
  if(!enabled)status.textContent='Serviço indisponível. Recarregue a página.';
  if(client){async function check(){clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Selecione uma consulta.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation)status.textContent='Não foi possível validar a sessão.';}}client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){authorized=false;clear();root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);status.textContent='Sessão encerrada.';}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(check,0);});window.addEventListener('pageshow',check);}
- window.addEventListener('pagehide',()=>{authorized=false;clear();});
+ window.addEventListener('pagehide',()=>{authorized=false;resetTop();clear();});
 }
