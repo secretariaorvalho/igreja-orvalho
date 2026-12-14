@@ -206,7 +206,7 @@
         // A chave publishable é pública; este formulário só consegue INSERIR (regra RLS no banco)
         const SUPABASE_URL = 'https://vjctainlubvwtwbonwbu.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr';
-        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ibo-public-registration"}});
 
         const INTERVALO_MIN_MS = 30000; // 30s entre envios do mesmo aparelho
 
@@ -315,6 +315,11 @@
                 estado_civil: document.getElementById('estado-civil').value,
                 email: email || null,
                 endereco,
+                endereco_numero: val("numero"),
+                endereco_bairro: val("bairro"),
+                endereco_cidade: val("cidade"),
+                endereco_uf: val("uf"),
+                endereco_pais: "Brasil",
                 data_batismo: document.getElementById('batismo').value || null,
                 situacao: 'Aguardando aprovação', // a secretaria confere e aprova no painel
                 ministerio: 'Nenhum',
@@ -331,6 +336,8 @@
                 return;
             }
             marcarEnvio();
+            // Keep the continuation in this tab only, never in a URL or persistent storage.
+            try { sessionStorage.setItem('ibo-member-continuation',JSON.stringify({name:nome,birth:val('nascimento'),phone:val('telefone'),email,expires:Date.now()+30*60*1000})); } catch {}
             mostrarSucesso();
         }
 
