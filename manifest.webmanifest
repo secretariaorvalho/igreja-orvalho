@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Igreja Batista Orvalho - Gestão",
+  "short_name": "IBO",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1f26",
+  "theme_color": "#0d2f38",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
