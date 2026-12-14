@@ -1,0 +1,18 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {submit,decide,visible} from "../admin-requests.mjs";
+const admin={id:"a",authenticated:true,blocked:false,verifiedAdmin:true},general={id:"g",authenticated:true,blocked:false,verifiedGeneralAdmin:true},target={id:"b",tier:"common",blocked:false,version:1};
+const make=()=>submit(admin,target,"appoint","Necessidade operacional",[],"r1","t1");
+test("pending does not change target",()=>{assert.equal(make().status,"pending");assert.equal(target.tier,"common")});
+test("admin cannot approve",()=>assert.throws(()=>decide(admin,make(),admin,target,"approve","ok","t2")));
+test("general approves",()=>assert.equal(decide(general,make(),admin,target,"approve","ok","t2").tierChange.to,"admin"));
+test("reject preserves tier",()=>assert.equal(decide(general,make(),admin,target,"reject","não","t2").tierChange,null));
+test("self promotion denied",()=>assert.throws(()=>submit(admin,{...target,id:"a"},"appoint","ok",[],"r","t")));
+test("general target protected",()=>assert.throws(()=>submit(admin,{...target,tier:"general"},"revoke","ok",[],"r","t")));
+test("duplicate pending denied",()=>assert.throws(()=>submit(admin,target,"appoint","ok",[make()],"r2","t")));
+test("stale version denied",()=>assert.throws(()=>decide(general,make(),admin,{...target,version:2},"approve","ok","t2")));
+test("revoked requester denied",()=>assert.throws(()=>decide(general,make(),{...admin,verifiedAdmin:false},target,"approve","ok","t2")));
+test("repeat decision denied",()=>assert.throws(()=>decide(general,{...make(),status:"approved"},admin,target,"approve","ok","t2")));
+test("visibility restricted",()=>{const list=[make(),{...make(),requesterId:"z"}];assert.equal(visible(admin,list).length,1);assert.equal(visible(general,list).length,2)});
+test("revocation approved",()=>{const t={...target,tier:"admin"};const r=submit(admin,t,"revoke","ok",[],"r","t");assert.equal(decide(general,r,admin,t,"approve","ok","t2").tierChange.to,"common")});
+test("own request cannot be approved",()=>{const r=submit(general,target,"appoint","ok",[],"r","t");assert.throws(()=>decide(general,r,general,target,"approve","ok","t2"))});
