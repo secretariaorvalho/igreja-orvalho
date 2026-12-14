@@ -30,3 +30,35 @@ for(const file of ['legend-management.html','member-link-management.html','conte
 test('member dashboard has five modules and communication center without duplicates',async({browser})=>{const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/javascript',body:authenticatedMock}));const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:8765/area-membro.html');await expect(page.locator('[data-ibo-personal]')).toBeVisible();await expect(page.locator('.member-module')).toHaveCount(5);await expect(page.locator('[data-read]')).toHaveCount(7);await expect(page.getByRole('heading',{name:'Consultas pessoais'})).toHaveCount(0);await expect(page.locator('#member-communication')).toBeHidden();await page.locator('#member-bell').click();await expect(page.locator('#member-communication')).toBeVisible();await expect(page.locator('#member-bell')).toHaveAttribute('aria-expanded','true');await page.locator('#member-bell').click();await expect(page.locator('#member-communication')).toBeHidden();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await context.close();});
 
 test('legend dashboard uses cards, complete readings and communication center',async({browser})=>{const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/javascript',body:authenticatedMock}));const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:8765/area-legendario.html');await expect(page.locator('[data-ibo-personal]')).toBeVisible();await expect(page.locator('.legend-dashboard .member-module')).toHaveCount(4);await expect(page.locator('.legend-reading-grid details')).toHaveCount(2);await expect(page.getByRole('button',{name:'Mais',exact:true})).toHaveCount(0);await expect(page.locator('#legend-communication')).toBeHidden();await page.locator('#legend-bell').click();await expect(page.locator('#legend-communication')).toBeVisible();await page.locator('#legend-bell').click();await expect(page.locator('#legend-communication')).toBeHidden();await page.locator('#legend-knots summary').click();await expect(page.locator('#legend-knots article')).toBeVisible();await expect(page.locator('#legend-knots li')).toHaveCount(24);await page.locator('.legend-reading-grid details').first().locator('summary').click();await expect(page.locator('.legend-reading-grid details').first().locator('article p')).toHaveCount(6);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await context.close();});
+
+
+test('Legendarios ministry leader can use direct registration and role catalog',async({browser})=>{
+ const mock="window.supabase={createClient:()=>{const roles=[{id:1,name:'ADM',active:true}];const people=[];let next=10;return{auth:{getUser:async()=>({data:{user:{id:'leader-user',email:'leader@example.invalid'}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,args)=>{if(name==='ibo_my_access_tier')return{data:'common',error:null};if(name==='ibo_legend_direct_access')return{data:true,error:null};if(name==='ibo_legend_direct_list')return{data:people,error:null};if(name==='ibo_legend_role_list')return{data:roles,error:null};if(name==='ibo_legend_direct_save'){const row={...args.p,id:++next,linked:false};people.push(row);return{data:row.id,error:null};}if(name==='ibo_legend_role_save'){const role={id:++next,name:args.p_name,active:args.p_active};roles.push(role);return{data:role.id,error:null};}return{data:[],error:null};}}}}";
+ const context=await browser.newContext({serviceWorkers:'block'});
+ await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/javascript',body:mock}));
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8765/legend-management.html');
+ await expect(page.locator('#management')).toBeHidden();
+ await expect(page.getByRole('heading',{name:'Cadastro direto de Legendários'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Funções dos Legendários'})).toBeVisible();
+ await page.getByRole('button',{name:'+ Novo Legendário'}).click();
+ await page.locator('[name=full_name]').fill('Legendário Teste');
+ await page.locator('[name=lgnd_number]').fill('LGND-TEST-001');
+ await page.locator('[name=top]').fill('TOP Teste');
+ await page.locator('[name=top_date]').fill('2026-01-01');
+ await page.locator('[name=top_end_date]').fill('2026-01-02');
+ await page.locator('[name=track]').fill('Track Teste');
+ await page.locator('[name=city]').fill('Belo Horizonte');
+ await page.locator('[name=uf]').fill('MG');
+ await page.locator('[name=country]').fill('Brasil');
+ await page.getByRole('button',{name:'Salvar cadastro'}).click();
+ await expect(page.locator('#status')).toContainText('Cadastro salvo.');
+ await expect(page.locator('article.request')).toContainText('Legendário Teste');
+ await page.getByPlaceholder('Nome da função').fill('Apoio');
+ await page.getByRole('button',{name:'Adicionar função'}).click();
+ await expect(page.locator('#status')).toContainText('Função salva.');
+ await expect(page.locator('#management')).toBeHidden();
+ await expect(page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Funções dos Legendários'})})).toContainText('Apoio');
+ expect(errors).toEqual([]);
+ await context.close();
+});
