@@ -11,7 +11,7 @@ test('own member endpoint',async()=>{const c=mock();assert.deepEqual(await creat
 test('server errors sanitized',async()=>{const c=mock({error:{message:'private error'}});await assert.rejects(createIboApi(c,{enabled:true}).member(),/Não foi possível/);});
 test('session change discards data',async()=>{await assert.rejects(createIboApi(mock({changed:true}),{enabled:true}).member(),/Sessão alterada/);});
 test('birthday month validation',()=>{assert.throws(()=>createIboApi(mock()).memberBirthdays(13),/Mês inválido/);});
-test('TOP payload excludes supplied identity',async()=>{const c=mock();await createIboApi(c,{enabled:true}).addTop({top:'01',date:'2026-01-01',track:'A',city:'BH',country:'Brasil',user_id:'other'});assert.deepEqual(c.calls[0].args,{p_top:'01',p_date:'2026-01-01',p_track:'A',p_city:'BH',p_uf:null,p_country:'Brasil'});});
+test('TOP payload excludes supplied identity',async()=>{const c=mock();await createIboApi(c,{enabled:true}).addTop({top:'01',date:'2026-01-01',endDate:'2026-01-03',track:'A',city:'BH',country:'Brasil',user_id:'other'});assert.equal(c.calls[0].name,'ibo_add_served_top_period');assert.deepEqual(c.calls[0].args,{p_top:'01',p_date:'2026-01-01',p_end_date:'2026-01-03',p_track:'A',p_city:'BH',p_uf:null,p_country:'Brasil'});});
 test('notification scope remains server side',async()=>{const c=mock();await createIboApi(c,{enabled:true}).readNotification(3);assert.deepEqual(c.calls[0],{name:'ibo_read_notification',args:{p_id:3}});});
 
 test('content filters',async()=>{const c=mock();await createIboApi(c,{enabled:true}).content('church','event');assert.deepEqual(c.calls[0],{name:'ibo_list_content',args:{p_audience:'church',p_kind:'event'}});});
