@@ -1145,11 +1145,12 @@
                     return;
                 }
 
-                this.perfil = { id: usuario.id, email: usuario.email, papel: perfil.papel, nome: perfil.nome, celula_id: perfil.celula_id || null };
+                const nivel = await db.rpc('ibo_my_access_tier');
+                this.perfil = { id: usuario.id, email: usuario.email, papel: perfil.papel, nome: perfil.nome, celula_id: perfil.celula_id || null, tier: nivel.error ? null : nivel.data };
                 const pm = await db.rpc('minhas_permissoes');
                 this.perms = new Set(Array.isArray(pm.data) ? pm.data : []);
                 this.aplicarPermissoes();
-                document.getElementById('menu-rodape').textContent = `${perfil.nome ? perfil.nome + ' · ' : ''}${usuario.email} · ${ROTULOS_PAPEL[perfil.papel]}`;
+                document.getElementById('menu-rodape').textContent = `${perfil.nome ? perfil.nome + ' · ' : ''}${usuario.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[perfil.papel]}`;
 
                 this.mostrarTela('app');
                 await this.carregarListas();
@@ -1594,7 +1595,7 @@
                         <td data-label="E-mail">${esc(u.email)}${euMesmo ? ' (você)' : ''}</td>
                         <td data-label="Acesso">
                             <select class="select-filtro" id="papel-${esc(u.user_id)}" ${euMesmo ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${esc(u.user_id)}')">
-                                ${Object.keys(ROTULOS_PAPEL).map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${ROTULOS_PAPEL[p]}</option>`).join('')}
+                                ${Object.keys(ROTULOS_PAPEL).map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${euMesmo && this.perfil.tier === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
                             </select>
                             <select class="select-filtro" id="cel-${esc(u.user_id)}" style="margin-top:6px" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
                                 <option value="">Escolha a célula</option>
@@ -1622,7 +1623,7 @@
                 const sel = this.acessoSel;
                 const rot = { admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder' };
                 const desc = {
-                    admin: 'Acesso total. Não pode ser reduzido.',
+                    admin: 'Acesso administrativo. Nomeação e revogação de administradores dependem do administrador geral.',
                     secretaria: 'Rotina da secretaria.',
                     jornada: 'Cadastra membros e apaga visitantes sem aprovação (conforme as caixas).',
                     lider: 'Consulta. Vê apenas os dados da própria célula.'
@@ -1681,7 +1682,7 @@
                 if (euMesmo) {
                     this.perfil.nome = dados.nome;
                     document.getElementById('menu-rodape').textContent =
-                        `${dados.nome ? dados.nome + ' · ' : ''}${this.perfil.email} · ${ROTULOS_PAPEL[this.perfil.papel]}`;
+                        `${dados.nome ? dados.nome + ' · ' : ''}${this.perfil.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[this.perfil.papel]}`;
                 }
                 this.toast('Usuário atualizado.');
                 this.renderUsuarios();
