@@ -978,10 +978,11 @@
                         <input type="email" id="form-email" maxlength="120">
                     </div>
                     <div class="form-grupo">
-                        <label>Endereço</label>
-                        <input type="text" id="form-endereco" maxlength="200">
+                        <label>Logradouro (rua, avenida)</label>
+                        <input type="text" id="form-endereco" maxlength="200" autocomplete="address-line1">
                     </div>
                 </div>
+                <div class="form-linha"><div class="form-grupo"><label for="form-endereco-numero">Número</label><input type="text" id="form-endereco-numero" maxlength="20"></div><div class="form-grupo"><label for="form-endereco-bairro">Bairro</label><input type="text" id="form-endereco-bairro" maxlength="120"></div></div><div class="form-linha"><div class="form-grupo"><label for="form-endereco-cidade">Cidade</label><input type="text" id="form-endereco-cidade" maxlength="120"></div><div class="form-grupo"><label for="form-endereco-uf">UF</label><input type="text" id="form-endereco-uf" maxlength="30"></div></div><div class="form-linha"><div class="form-grupo"><label for="form-endereco-pais">País</label><input type="text" id="form-endereco-pais" maxlength="120" placeholder="Brasil"></div></div>
                 <div class="form-linha">
                     <div class="form-grupo">
                         <label>Discipulador</label>
@@ -1047,7 +1048,7 @@
             nome: 'Nome', telefone: 'Telefone', data_nascimento: 'Nascimento', genero: 'Gênero',
             estado_civil: 'Estado civil', discipulador: 'Discipulador (texto antigo)', discipulador_id: 'Discipulador',
             celula_id: 'Célula', situacao: 'Situação',
-            endereco: 'Endereço', email: 'E-mail', acomp_status: 'Acompanhamento',
+            endereco: 'Logradouro', endereco_numero: 'Número', endereco_bairro: 'Bairro', endereco_cidade: 'Cidade', endereco_uf: 'UF', endereco_pais: 'País', email: 'E-mail', acomp_status: 'Acompanhamento',
             responsavel_id: 'Responsável', ultimo_contato: 'Último contato',
             ministerio: 'Ministério', data_cadastro: 'Data de cadastro', data_batismo: 'Batismo'
         };
@@ -2442,6 +2443,11 @@
                 document.getElementById('form-celula').innerHTML = this.opcoesCelulas(m.celula_id);
                 document.getElementById('form-email').value = m.email || '';
                 document.getElementById('form-endereco').value = m.endereco || '';
+                document.getElementById('form-endereco-numero').value = m.endereco_numero || '';
+                document.getElementById('form-endereco-bairro').value = m.endereco_bairro || '';
+                document.getElementById('form-endereco-cidade').value = m.endereco_cidade || '';
+                document.getElementById('form-endereco-uf').value = m.endereco_uf || '';
+                document.getElementById('form-endereco-pais').value = m.endereco_pais || '';
                 document.getElementById('form-situacao').value = m.situacao;
                 document.getElementById('btn-aprovar').hidden = m.situacao !== 'Aguardando aprovação' || !this.can('ma');
                 document.getElementById('form-ministerio').value = m.ministerio;
@@ -2518,6 +2524,11 @@
                     estado_civil: v('form-estado-civil'),
                     email: v('form-email') || null,
                     endereco: v('form-endereco') || null,
+                    endereco_numero: v('form-endereco-numero') || null,
+                    endereco_bairro: v('form-endereco-bairro') || null,
+                    endereco_cidade: v('form-endereco-cidade') || null,
+                    endereco_uf: v('form-endereco-uf') || null,
+                    endereco_pais: v('form-endereco-pais') || null,
                     discipulador_id: /^\d+$/.test(disc) ? Number(disc) : null,
                     discipulador: disc === '__legado' && this.membroEditando ? this.membroEditando.discipulador : null,
                     celula_id: v('form-celula') ? Number(v('form-celula')) : null,
