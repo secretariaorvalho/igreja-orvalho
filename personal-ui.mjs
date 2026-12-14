@@ -24,6 +24,7 @@ function render(rows,key){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
  if(key==='tops'){renderTopList(sortServedTops(rows));return;}
+ if(key==='prayer'){renderPrayer(rows);return;}
  if(key==='legend'){for(const row of rows)renderLegendProfile(row);return;}
  for(const row of rows){
   const item=document.createElement('dl');
@@ -46,6 +47,13 @@ function render(rows,key){
  }
 }
 
+function renderPrayer(rows){
+ const intro=document.createElement('p');intro.textContent='Uma igreja que cuida e ora uns pelos outros.';output.append(intro);
+ const grid=document.createElement('div');grid.className='prayer-personal-grid';
+ for(const [direction,label,description] of [['outgoing','Eu oro por','Lembre-se desta pessoa em suas orações diárias.'],['incoming','Quem ora por mim','Você também está sendo cuidado em oração.']]){
+ const card=document.createElement('section');card.className='prayer-personal-card';const h=document.createElement('h3');h.textContent=label;const name=document.createElement('strong');name.textContent=rows.find(r=>r.direction===direction)?.full_name||'Vínculo ainda não disponível';const p=document.createElement('p');p.textContent=rows.some(r=>r.direction===direction)?description:'Aguarde a distribuição da Rede de Oração.';card.append(h,name,p);grid.append(card);}
+ output.append(grid);const verse=document.createElement('p');verse.className='prayer-verse';verse.textContent='“Orai uns pelos outros.” — Tiago 5:16';output.append(verse);
+}
 function renderLegendProfile(row){
  const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
  const card=make('article',null,'legend-profile-card'),head=make('div',null,'legend-profile-head'),identity=make('div',null,'legend-profile-identity');
