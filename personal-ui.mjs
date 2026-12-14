@@ -1,5 +1,6 @@
 import {createIboApi} from './ibo-api.mjs';
 import {sortServedTops} from './top-history.mjs';
+import {supportsPush,enablePush,disablePush,pushEnabled} from './push-client.mjs';
 // Intentionally disabled until explicit activation and verified server grants.
 const enabled=typeof window.supabase?.createClient==='function';
 const client=enabled?window.supabase?.createClient("https://vjctainlubvwtwbonwbu.supabase.co","sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr"):null;
@@ -129,6 +130,20 @@ function renderTop(row,list){
  const del=make('button','Excluir','top-delete');del.type='button';del.onclick=()=>{if(!authorized||!confirm('Excluir este TOP do seu histórico?'))return;resetTop();topForm.hidden=true;mutate(del,()=>api.deleteTop(row.id),'tops');};actions.append(edit,del);card.append(actions);list.append(card);
 }
 
+let pushGeneration=0;
+async function setupPushControl(){
+ const g=++pushGeneration,central=protectedMain?.querySelector('.member-communication');if(!central)return;
+ central.querySelector('[data-push-control]')?.remove();
+ const wrap=document.createElement('div');wrap.dataset.pushControl='';wrap.style.cssText='margin-top:12px;display:grid;gap:6px';
+ const b=document.createElement('button');b.type='button';b.className='action';b.textContent='Ativar notificações no celular';b.disabled=true;
+ const msg=document.createElement('small');msg.setAttribute('role','status');wrap.append(b,msg);central.append(wrap);
+ if(!supportsPush()){msg.textContent='No iPhone, abra o aplicativo instalado na Tela de Início.';return;}
+ const result=await client.rpc('ibo_push_public_key');if(g!==pushGeneration||!authorized)return;
+ if(result.error||!result.data){msg.textContent='Serviço de notificações indisponível.';return;}
+ let active=await pushEnabled();if(g!==pushGeneration||!authorized)return;
+ const sync=()=>{b.textContent=active?'Desativar notificações no celular':'Ativar notificações no celular';b.disabled=false;};sync();
+ b.onclick=async()=>{if(!authorized)return;b.disabled=true;try{if(active){await disablePush(client);active=false;msg.textContent='Notificações desativadas neste dispositivo.';}else{await enablePush(client,result.data);active=true;msg.textContent='Notificações ativadas neste dispositivo.';}}catch(e){msg.textContent='Não foi possível concluir. Confira a permissão de notificações nos Ajustes do celular e tente novamente.';}finally{if(g===pushGeneration&&authorized)sync();}};
+}
 let welcomeName='';
 function welcomeTitle(){return protectedMain?.querySelector('#member-result-title,#legend-result-title');}
 function setWelcomeName(){const h=welcomeTitle();if(h&&h.closest('.personal-welcome'))h.textContent=welcomeName?'Bem-vindo, '+welcomeName+'!':audience==='legend'?'Bem-vindo, Legendário':'Bem-vindo à IBO';}
@@ -161,6 +176,6 @@ if(root){
  root.addEventListener('ibo-legend-saved',()=>load('legend'));
  root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>{resetTop();if(b.dataset.read==='events')agendaPeriod=30;load(b.dataset.read);});});
  if(!enabled){status.textContent='Serviço indisponível. Recarregue a página.';rejectAccess();}
- if(client){async function check(){conceal();welcomeName='';notificationBadge(0);for(const a of protectedMain?.querySelectorAll('.ibo-area-switch a[href="./index.html"]')||[])a.style.display='none';clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;if(!authorized&&protectedMain){rejectAccess();return;}let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);if(authorized){reveal();refreshPersonalHeader(current).catch(()=>{});if(form)refreshRoles().catch(()=>{});}status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Escolha uma opção para continuar.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation){status.textContent='Não foi possível validar a sessão.';rejectAccess();}}}client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){rejectAccess();authorized=false;clear();root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);status.textContent='Sessão encerrada.';}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(check,0);});window.addEventListener('pageshow',check);}
+ if(client){async function check(){conceal();welcomeName='';notificationBadge(0);for(const a of protectedMain?.querySelectorAll('.ibo-area-switch a[href="./index.html"]')||[])a.style.display='none';clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;if(!authorized&&protectedMain){rejectAccess();return;}let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);if(authorized){reveal();setupPushControl().catch(()=>{});refreshPersonalHeader(current).catch(()=>{});if(form)refreshRoles().catch(()=>{});}status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Escolha uma opção para continuar.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation){status.textContent='Não foi possível validar a sessão.';rejectAccess();}}}client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){rejectAccess();authorized=false;clear();root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);status.textContent='Sessão encerrada.';}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(check,0);});window.addEventListener('pageshow',check);}
  window.addEventListener('pagehide',()=>{conceal();authorized=false;resetTop();clear();});
 }
