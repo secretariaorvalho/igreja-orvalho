@@ -473,6 +473,7 @@
                 <li class="menu-item" data-secao="lixeira" data-perm="lx">Lixeira</li>
                 <li class="menu-item" data-secao="usuarios" data-admin hidden>Usuários</li>
                 <li class="menu-item" data-secao="acessos" data-admin hidden>Acessos</li>
+                <li data-content-admin hidden><a class="menu-item" style="display:block;text-decoration:none" href="./content-management.html">Agenda e comunicação</a></li>
                 <li data-link-review hidden><a class="menu-item" style="display:block;text-decoration:none" href="./member-link-management.html">Vínculos de membros</a></li>
                 <li data-general hidden><a class="menu-item" style="display:block;text-decoration:none" href="./legend-management.html">Legendários</a></li>
             </ul>
@@ -740,6 +741,7 @@
                             <button class="botao botao-secundario" data-perm="lx" onclick="app.mudarSecao('lixeira')">🗑️ Lixeira</button>
                             <button class="botao botao-secundario" data-admin hidden onclick="app.mudarSecao('usuarios')">👤 Usuários</button>
                             <button class="botao botao-secundario" data-admin hidden onclick="app.mudarSecao('acessos')">🔐 Acessos</button>
+                            <a class="botao botao-secundario" style="text-decoration:none" data-content-admin hidden href="./content-management.html">Agenda e comunicação</a>
                             <a class="botao botao-secundario" style="text-decoration:none" data-link-review hidden href="./member-link-management.html">Vínculos de membros</a>
                             <a class="botao botao-secundario" style="text-decoration:none" data-general hidden href="./legend-management.html">Legendários</a>
                             <button class="botao botao-secundario" onclick="app.sair()">🚪 Sair</button>
@@ -1277,6 +1279,7 @@
             aplicarPermissoes() {
                 const admin = this.perfil.papel === 'admin';
                 document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !admin; });
+                document.querySelectorAll('[data-content-admin]').forEach(el => { el.hidden = !['general','admin'].includes(this.perfil?.tier); });
                 document.querySelectorAll('[data-general]').forEach(el => { el.hidden = this.perfil?.tier !== 'general'; });
                 document.querySelectorAll('[data-link-review]').forEach(el => { el.hidden = !(['general','admin'].includes(this.perfil?.tier) || (this.perfil?.papel === 'secretaria' && this.can('ma') && this.can('mv'))); });
                 document.querySelectorAll('[data-perm]').forEach(el => { el.hidden = !this.can(el.getAttribute('data-perm')); });
