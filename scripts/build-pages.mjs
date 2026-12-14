@@ -1,5 +1,5 @@
 // Static Pages artifact. No private schemas, tests, docs, or repo metadata.
-import {mkdir,copyFile,readdir,rm} from 'node:fs/promises';
+import {mkdir,copyFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {generateIcons} from './generate-icons.mjs';
 import {resolve,join} from 'node:path';
 const root=process.cwd(),out=resolve(root,'dist');
@@ -14,4 +14,7 @@ for(const entry of await readdir(root,{withFileTypes:true})){
  }
 }
 await generateIcons(out);
+const release=process.env.GITHUB_SHA || '0000000';
+if(!/^[a-f0-9]{7,64}$/.test(release))throw Error('Invalid release');
+await writeFile(join(out,'release.js'),'/* IBO release: '+release+' */\n');
 console.log('Static build created:',(await readdir(out)).length,'files');
