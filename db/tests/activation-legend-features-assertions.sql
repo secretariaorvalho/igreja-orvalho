@@ -2,6 +2,16 @@
 -- available to authenticated users after the production allowlist is applied.
 -- CI synthetic database only; never run this file against production.
 \set ON_ERROR_STOP on
+-- Recreate a clean synthetic General administrator after earlier regression tests.
+-- This file runs only in the isolated CI database; no production identity is touched.
+delete from ibo_next.legacy_admin_sync where user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
+delete from ibo_next.accounts where user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
+alter table public.perfis disable trigger ibo_guard_legacy_admin;
+delete from public.perfis where user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
+insert into auth.users(id) values('97000000-0000-0000-0000-000000000001') on conflict do nothing;
+insert into public.perfis(user_id,papel) values('97000000-0000-0000-0000-000000000001','admin');
+alter table public.perfis enable trigger ibo_guard_legacy_admin;
+insert into ibo_next.accounts(user_id,tier) values('97000000-0000-0000-0000-000000000001','general');
 \i db/design-activation-allowlist.sql
 
 do $test$
