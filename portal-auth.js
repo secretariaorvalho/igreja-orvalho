@@ -55,6 +55,12 @@
   el("portal-signout").addEventListener("click", async () => {
     ++revision; clear();
     try {
+      // Stop deliveries to a shared device before ending the session.
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if(sub){ const endpoint=sub.endpoint; if(!await sub.unsubscribe()) throw Error("push unsubscribe"); await client.rpc("ibo_remove_push_device",{p_endpoint:endpoint}).catch(()=>{}); }
+      }
       const {error} = await client.auth.signOut({scope:"local"});
       if(error) throw error;
       await refresh();
