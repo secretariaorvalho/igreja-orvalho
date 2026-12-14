@@ -44,6 +44,7 @@ function render(rows,key,filtered=false){
  if(key==='events'&&!filtered){agendaRows=rows;renderAgenda();return;}
  if(key==='tops'){renderTopList(sortServedTops(rows));return;}
  if(key==='prayer'){renderPrayer(rows);return;}
+ if(key==='devotionals'){renderDevotionals(rows);return;}
  if(key==='legend'){for(const row of rows)renderLegendProfile(row);return;}
  for(const row of rows){
   const item=document.createElement('dl');
@@ -64,6 +65,20 @@ function render(rows,key,filtered=false){
   }
   output.append(item);
  }
+}
+
+function renderDevotionals(rows){
+ const container=document.createElement('section');container.className='devotional-feed';
+ const sorted=[...rows].sort((a,b)=>(Date.parse(b.published_at)||0)-(Date.parse(a.published_at)||0));
+ const intro=document.createElement('p');intro.textContent=sorted.length?'Um momento para refletir na Palavra e fortalecer sua caminhada com Deus.':'Nenhum devocional publicado por enquanto.';container.append(intro);
+ for(const [i,row] of sorted.entries()){
+  const card=document.createElement('article');card.className='devotional-card';
+  const meta=document.createElement('p');meta.className='devotional-meta';meta.textContent=(i===0?'Devocional mais recente':'Devocional')+(Number.isFinite(Date.parse(row.published_at))?' · '+new Intl.DateTimeFormat('pt-BR',{dateStyle:'long',timeZone:'America/Sao_Paulo'}).format(new Date(row.published_at)):'');
+  const heading=document.createElement('h3');heading.textContent=row.title||'Devocional';
+  const body=document.createElement('p');body.className='devotional-body';body.textContent=row.body||'';
+  card.append(meta,heading,body);container.append(card);
+ }
+ output.append(container);
 }
 
 const agendaDateFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
