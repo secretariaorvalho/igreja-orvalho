@@ -13,6 +13,19 @@ function conceal(){if(protectedMain)protectedMain.style.setProperty('display','n
 function rejectAccess(){if(!protectedMain)return;conceal();location.replace('./portal.html');}
 function reveal(){if(protectedMain)protectedMain.style.removeProperty('display');}
 conceal();
+// Keep the approved welcome card above the modules. When a module opens,
+// return its results to the original location below the dashboard.
+if(root&&protectedMain){
+ const header=protectedMain.querySelector('.member-header'),utility=protectedMain.querySelector('.member-utility'),dashboard=root.querySelector('.member-dashboard'),results=root.querySelector('.member-results,.legend-live');
+ if(header&&utility){header.append(utility);header.classList.add('member-header-compact');}
+ if(dashboard&&results){
+  const anchor=document.createComment('personal results position');results.before(anchor);
+  const welcome=()=>{dashboard.before(results);results.classList.add('personal-welcome');};
+  welcome();
+  root.addEventListener('click',e=>{const b=e.target.closest('[data-read]');if(!b||b.disabled||!root.contains(b))return;results.classList.remove('personal-welcome');anchor.after(results);},true);
+  window.addEventListener('pagehide',welcome);
+ }
+}
 const topForm=root?.querySelector('[data-top-form]');
 function resetTop(){editingTop=null;if(topForm){topForm.reset();topForm.querySelector('h3').textContent='Registrar TOP servido';topForm.querySelector('[type=submit]').textContent='Salvar TOP';}}
 const labels={profile_status:'Situação',title:'Título',body:'Conteúdo',starts_at:'Início',ends_at:'Término',location:'Local',full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data inicial',top_end_date:'Data final',served_roles:'Funções servidas',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
