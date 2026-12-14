@@ -25,6 +25,7 @@ export function createIboApi(client,{enabled=false}={}){
   readNotification:id=>call('ibo_read_notification',{p_id:id}),
   content:(audience,kind)=>{if(!['church','legend'].includes(audience)||!['event','announcement','devotional'].includes(kind))throw Error('Filtro inválido.');return call('ibo_list_content',{p_audience:audience,p_kind:kind});},
   registerEvent:(id,cancel=false)=>call('ibo_register_event',{p_id:id,p_cancel:cancel}),
+  directAdmin:({target,action,reason})=>call('ibo_direct_admin_decision',{p_target:target,p_action:action,p_reason:reason}),
   adminRequests:()=>call('ibo_list_admin_requests'),
   requestAdmin:({target,action,reason})=>call('ibo_request_admin',{p_target:target,p_action:action,p_reason:reason}),
   decideAdmin:({id,approve,reason})=>call('ibo_decide_admin',{p_id:id,p_approve:approve,p_reason:reason})
