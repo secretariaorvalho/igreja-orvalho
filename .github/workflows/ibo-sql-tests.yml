@@ -55,6 +55,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/design-legend-profile-requests.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/legend-profile-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-served-top-period.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-served-top-roles.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/served-top-roles-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-legend-approval.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/legend-approval-assertions.sql
           psql -v ON_ERROR_STOP=1 -c 'alter table auth.users add column email_confirmed_at timestamptz'
