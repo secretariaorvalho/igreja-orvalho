@@ -1,0 +1,38 @@
+name: IBO publication artifact
+on:
+  workflow_dispatch:
+  push:
+    branches: [pwa-cloudflare-staging]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs
+      - run: node scripts/build-pages.mjs
+      - name: Validate static release
+        run: |
+          test -f dist/portal.html
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
+          test -f dist/_headers
+          if find dist -type f | grep -E '\.(sql|env|md)$|/\.git|preview|rehearsal'; then
+            echo "Private or development file in release"
+            exit 1
+          fi
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > release-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ibo-static-${{ github.sha }}
+          path: |
+            dist/
+            release-sha256.txt
+          retention-days: 3
+          if-no-files-found: error
