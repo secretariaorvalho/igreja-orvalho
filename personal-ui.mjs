@@ -43,10 +43,10 @@ function render(rows,key){
 
 function renderLegendProfile(row){
  const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
- const card=make('article',null,'legend-profile-card'),head=make('div',null,'legend-profile-head'),avatar=make('span',String(row.full_name||'LG').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'legend-profile-avatar'),identity=make('div',null,'legend-profile-identity');
+ const card=make('article',null,'legend-profile-card'),head=make('div',null,'legend-profile-head'),identity=make('div',null,'legend-profile-identity');
  identity.append(make('h3',row.full_name||'Legendário'));
  if(row.profile_status==='Aguardando aprovação')identity.append(make('p','Aguardando aprovação','legend-profile-pending'));
- const ids=make('p',null,'legend-profile-ids');ids.append(make('span','Nº LGND: '+(row.lgnd_number??'—')),make('span','TOP: '+(row.top??'—')));identity.append(ids);head.append(avatar,identity);card.append(head);
+ const ids=make('p',null,'legend-profile-ids');ids.append(make('span','Nº LGND: '+(row.lgnd_number??'—')),make('span','TOP: '+(row.top??'—')));identity.append(ids);head.append(identity);card.append(head);
  const detail=make('div',null,'legend-profile-details');const fmt=v=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):v;
  for(const [key,label] of [['top_date','Período do TOP'],['track','Track'],['city','Cidade'],['uf','UF'],['country','País'],['birth_date','Nascimento']]){if(!(key in row))continue;const field=make('div',null,'legend-profile-field');field.append(make('small',label),make('strong',String(key==='top_date'?(fmt(row.top_date)??'—')+' a '+(fmt(row.top_end_date)??'término não informado'):(fmt(row[key])??'—'))));detail.append(field);}card.append(detail);output.append(card);
 }
