@@ -9,7 +9,7 @@ insert into ibo_next.accounts(user_id,tier) values('92000000-0000-0000-0000-0000
 insert into ibo_next.legend_groups(name) values('Grupo sintético 920');
 select set_config('ibo.test.group_id',(select id::text from ibo_next.legend_groups where name='Grupo sintético 920'),true);
 insert into ibo_next.legend_members(user_id,group_id,full_name,lgnd_number,top,top_date,top_end_date,track,city,country,birthday_visible,active,street,house_number)
-values(null,(select min(id) from ibo_next.legend_groups),'Cadastro direto da liderança','SIM-920','TOP direto','2019-01-01','2020-02-01','Track original','BH','Brasil',true,true,'Rua preservada','123');
+values(null,(select min(id) from ibo_next.legend_groups),'Cadastro direto da liderança','SIM-920','TOP direto','2018-01-01','2019-02-01','Track original','BH','Brasil',true,true,'Rua preservada','123');
 select set_config('ibo.test.direct_id',(select id::text from ibo_next.legend_members where lgnd_number='SIM-920' and user_id is null),true);
 set local role authenticated;
 select set_config('request.jwt.claim.sub','92000000-0000-0000-0000-000000000002',true);
@@ -31,7 +31,7 @@ do $$ declare g bigint; v timestamptz; l bigint; begin
 end $$;
 reset role;
 do $$ begin
- if not exists(select 1 from ibo_next.legend_members where id=current_setting('ibo.test.direct_id')::bigint and user_id='92000000-0000-0000-0000-000000000002' and street='Rua preservada' and birthday_visible) then raise exception 'Direct record fields were not preserved'; end if;
+ if not exists(select 1 from ibo_next.legend_members where id=current_setting('ibo.test.direct_id')::bigint and user_id='92000000-0000-0000-0000-000000000002' and street='Rua preservada' and birthday_visible and top_end_date is null) then raise exception 'Direct record fields were not preserved'; end if;
 end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','92000000-0000-0000-0000-000000000002',true);
