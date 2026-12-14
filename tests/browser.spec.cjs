@@ -53,7 +53,7 @@ test('Legendarios ministry leader can use direct registration and role catalog',
  await page.locator('[name=country]').fill('Brasil');
  await page.getByRole('button',{name:'Salvar cadastro'}).click();
  await expect(page.locator('#status')).toContainText('Cadastro salvo.');
- await expect(page.locator('article.request')).toContainText('Legendário Teste');
+ await expect(page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Cadastro direto de Legendários'})}).locator('article.request')).toContainText('Legendário Teste');
  await page.getByPlaceholder('Nome da função').fill('Apoio');
  await page.getByRole('button',{name:'Adicionar função'}).click();
  await expect(page.locator('#status')).toContainText('Função salva.');
