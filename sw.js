@@ -19,7 +19,10 @@ self.addEventListener("push", event => {
       reminder:["Falta pouco!","Confira o próximo evento na agenda do IBO."],
       change:["Agenda atualizada","Confira as alterações na programação do IBO."]
     };
-    const [title,body]=Object.hasOwn(messages,data.kind)?messages[data.kind]:["IBO","Você tem uma nova atualização no aplicativo."];
+    const [fallbackTitle,fallbackBody]=Object.hasOwn(messages,data.kind)?messages[data.kind]:["IBO","Você tem uma nova atualização no aplicativo."];
+    const eventMessage=data.kind==="agenda"||data.kind==="reminder";
+    const title=eventMessage&&typeof data.title==="string"&&data.title.trim()?data.title.trim().slice(0,100):fallbackTitle;
+    const body=eventMessage&&typeof data.body==="string"&&data.body.trim()?data.body.trim().slice(0,240):fallbackBody;
     await self.registration.showNotification(title,{body,tag,icon:"./icon-192.png",data:{destination:"portal.html"}});
   })());
 });
