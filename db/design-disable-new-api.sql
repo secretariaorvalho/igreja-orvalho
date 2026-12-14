@@ -15,6 +15,12 @@ revoke all on function public.ibo_list_admin_requests() from public,anon,authent
 revoke all on function public.ibo_request_admin(uuid,text,text) from public,anon,authenticated;
 revoke all on function public.ibo_decide_admin(bigint,boolean,text) from public,anon,authenticated;
 revoke all on function public.ibo_can_create_common_user() from public,anon,authenticated;
+-- Include newer wrappers if present; only IBO-prefixed functions.
+do $ declare f record; begin
+ for f in select p.oid::regprocedure as signature from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and left(p.proname,4)='ibo_' loop
+ execute format('revoke all on function %s from public,anon,authenticated',f.signature);
+ end loop;
+end $;
 revoke all on all functions in schema ibo_next from public,anon,authenticated;
 revoke all on schema ibo_next from public,anon,authenticated;
 commit;
