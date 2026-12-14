@@ -37,6 +37,7 @@ const month=()=>Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone
 const audience=document.body.classList.contains('legend-page')?'legend':'church';
 const readers={events:()=>api.content(audience,'event'),announcements:()=>api.content(audience,'announcement'),devotionals:()=>api.content(audience,'devotional'),member:()=>api.member(),legend:async()=>{const active=await api.legend();const before=await client.auth.getUser();if(before.error||!before.data?.user?.id)throw Error('Sessão inválida');const [pending,personal]=await Promise.all([client.rpc('ibo_my_legend_profile_request'),client.rpc('ibo_my_legend_personal')]);const after=await client.auth.getUser();if(pending.error||personal.error||after.error||after.data?.user?.id!==before.data.user.id)throw Error('Sessão inválida');return pending.data?[{...pending.data,profile_status:'Aguardando aprovação'}]:active.map(x=>({...x,...personal.data,profile_status:'Cadastro aprovado'}));},tops:()=>api.tops(),prayer:()=>api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
 function clear(){generation++;agendaRows=[];output?.replaceChildren();}
+const noticeNames={admin_request:'Nova solicitação de acesso',admin_decision:'Atualização da solicitação',prayer_changed:'Atualização da Rede de Oração',church_news:'Novo comunicado da igreja',church_event:'Lembrete de culto ou evento',legend_news:'Novo comunicado dos Legendários',legend_event:'Lembrete de evento dos Legendários',personal:'Aviso pessoal',church_birthday:'Aniversariantes da igreja de hoje',legend_birthday:'Aniversariantes dos Legendários de hoje'};
 function render(rows,key,filtered=false){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
@@ -49,7 +50,7 @@ function render(rows,key,filtered=false){
   for(const [key,label] of Object.entries(labels)){
    if(!(key in row))continue;
    const dt=document.createElement('dt');dt.textContent=label;
-   const dd=document.createElement('dd');dd.textContent=typeof row[key]==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row[key]) ? row[key].split('-').reverse().join('/') : typeof row[key]==='string' && ['starts_at','ends_at','created_at','read_at'].includes(key) && Number.isFinite(Date.parse(row[key])) ? new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(row[key])) : Array.isArray(row[key])?(row[key].join(', ')||'Não informado'):String(row[key]??'—');
+   const dd=document.createElement('dd');dd.textContent=key==='kind'&&noticeNames[row[key]]?noticeNames[row[key]]:typeof row[key]==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row[key]) ? row[key].split('-').reverse().join('/') : typeof row[key]==='string' && ['starts_at','ends_at','created_at','read_at'].includes(key) && Number.isFinite(Date.parse(row[key])) ? new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(row[key])) : Array.isArray(row[key])?(row[key].join(', ')||'Não informado'):String(row[key]??'—');
    item.append(dt,dd);
   }
   if(row.kind==='event' && (row.registration_open===true||row.registered===true)){
