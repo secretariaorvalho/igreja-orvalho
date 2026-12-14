@@ -22,3 +22,5 @@ for(const file of ['legend-management.html','member-link-management.html','conte
  await context.close();
  });
 }
+
+ test('area navigation preserves destinations and active area',async({browser})=>{const context=await browser.newContext({serviceWorkers:'block'});await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));const page=await context.newPage();for(const [file,label] of [['index.html','Gestão'],['area-membro.html','Membros'],['area-legendario.html','Legendários']]){await page.goto('http://127.0.0.1:8765/'+file);const nav=page.locator('.ibo-area-switch');await expect(nav).toHaveCount(1);await expect(nav.locator('[aria-current=page]')).toHaveText(label);await expect(nav.locator('a')).toHaveCount(3);for(const [name,href] of [['Membros','./area-membro.html'],['Gestão','./index.html'],['Legendários','./area-legendario.html']])await expect(nav.locator('a').filter({hasText:name})).toHaveAttribute('href',href);}await context.close();});
