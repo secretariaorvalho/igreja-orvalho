@@ -43,7 +43,7 @@ async function load(key){
 async function mutate(button,action,key){
  const current=generation;button.disabled=true;
  try{const result=await action();if(result===false)throw Error('Operação não confirmada');if(current===generation)await load(key);}
- catch{if(current===generation){status.textContent='Não foi possível confirmar a operação. Consulte novamente.';button.disabled=false;}}
+ catch{if(current===generation){status.textContent='Não foi possível salvar. Verifique seu vínculo de Legendário e se este TOP já está cadastrado.';button.disabled=false;}}
 }
 if(root){
  const form=root.querySelector('[data-top-form]');
@@ -52,6 +52,6 @@ if(root){
 
  root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>load(b.dataset.read));});
  if(!enabled)status.textContent='Serviço indisponível. Recarregue a página.';
- if(client){async function check(){clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);status.textContent=authorized?'Sessão válida. Selecione uma consulta.':'Entre pelo portal para acessar seus dados.';}catch{if(current===generation)status.textContent='Não foi possível validar a sessão.';}}client.auth.onAuthStateChange(()=>setTimeout(check,0));window.addEventListener('pageshow',check);}
+ if(client){async function check(){clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Selecione uma consulta.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation)status.textContent='Não foi possível validar a sessão.';}}client.auth.onAuthStateChange(()=>setTimeout(check,0));window.addEventListener('pageshow',check);}
  window.addEventListener('pagehide',clear);
 }
