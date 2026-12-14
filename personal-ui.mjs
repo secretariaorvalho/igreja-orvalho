@@ -7,7 +7,7 @@ const api=createIboApi(client,{enabled});
 const root=document.querySelector('[data-ibo-personal]');
 const status=root?.querySelector('[data-personal-status]');
 const output=root?.querySelector('[data-output]');
-let generation=0,authorized=false,editingTop=null;
+let generation=0,authorized=false,editingTop=null,agendaPeriod=30,agendaRows=[];
 const protectedMain=document.querySelector('main');
 function conceal(){if(protectedMain)protectedMain.style.setProperty('display','none','important');}
 function rejectAccess(){if(!protectedMain)return;conceal();location.replace('./portal.html');}
@@ -19,10 +19,11 @@ const labels={profile_status:'Situação',title:'Título',body:'Conteúdo',start
 const month=()=>Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
 const audience=document.body.classList.contains('legend-page')?'legend':'church';
 const readers={events:()=>api.content(audience,'event'),announcements:()=>api.content(audience,'announcement'),devotionals:()=>api.content(audience,'devotional'),member:()=>api.member(),legend:async()=>{const active=await api.legend();const before=await client.auth.getUser();if(before.error||!before.data?.user?.id)throw Error('Sessão inválida');const [pending,personal]=await Promise.all([client.rpc('ibo_my_legend_profile_request'),client.rpc('ibo_my_legend_personal')]);const after=await client.auth.getUser();if(pending.error||personal.error||after.error||after.data?.user?.id!==before.data.user.id)throw Error('Sessão inválida');return pending.data?[{...pending.data,profile_status:'Aguardando aprovação'}]:active.map(x=>({...x,...personal.data,profile_status:'Cadastro aprovado'}));},tops:()=>api.tops(),prayer:()=>api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
-function clear(){generation++;output?.replaceChildren();}
-function render(rows,key){
+function clear(){generation++;agendaRows=[];output?.replaceChildren();}
+function render(rows,key,filtered=false){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
+ if(key==='events'&&!filtered){agendaRows=rows;renderAgenda();return;}
  if(key==='tops'){renderTopList(sortServedTops(rows));return;}
  if(key==='prayer'){renderPrayer(rows);return;}
  if(key==='legend'){for(const row of rows)renderLegendProfile(row);return;}
@@ -47,6 +48,14 @@ function render(rows,key){
  }
 }
 
+function renderAgenda(){
+ const now=new Date(),limit=new Date(now);if(agendaPeriod===365){const day=limit.getDate();limit.setDate(1);limit.setFullYear(limit.getFullYear()+1);const last=new Date(limit.getFullYear(),limit.getMonth()+1,0).getDate();limit.setDate(Math.min(day,last));}else limit.setDate(limit.getDate()+agendaPeriod);limit.setHours(23,59,59,999);
+ const rows=agendaRows.filter(r=>Number.isFinite(Date.parse(r.starts_at))&&new Date(r.starts_at)<=limit).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
+ render(rows,'events',true);
+ const nav=document.createElement('div');nav.className='agenda-period';nav.setAttribute('role','group');nav.setAttribute('aria-label','Período da agenda');nav.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px';
+ for(const [days,label] of [[30,'30 dias'],[90,'90 dias'],[365,'Anual']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(days===agendaPeriod));b.style.cssText='flex:1;min-width:75px;border:1px solid #78a4af;border-radius:9px;padding:10px;background:'+(days===agendaPeriod?'#b95119':'#123f50')+';color:white';b.onclick=()=>{if(!authorized)return;agendaPeriod=days;renderAgenda();};nav.append(b);}
+ output.prepend(nav);const info=document.createElement('p');info.textContent=rows.length?rows.length+' evento(s) no período.':'Nenhum evento neste período.';nav.after(info);
+}
 function renderPrayer(rows){
  const intro=document.createElement('p');intro.textContent='Uma igreja que cuida e ora uns pelos outros.';output.append(intro);
  const grid=document.createElement('div');grid.className='prayer-personal-grid';
@@ -100,7 +109,7 @@ if(root){
  form.addEventListener('submit',async e=>{e.preventDefault();if(!authorized)return;const feedback=form.querySelector('[data-top-feedback]');const formData=new FormData(form);const data=Object.fromEntries(formData);data.servedRoles=formData.getAll('servedRoles');const button=form.querySelector('button');const current=generation;const say=message=>{if(feedback)feedback.textContent=message;else status.textContent=message;};if(!data.date||!data.endDate||data.endDate<data.date){say('Informe um período válido.');return;}if(!data.servedRoles.length){say('Selecione pelo menos uma função.');return;}button.disabled=true;say('Salvando...');try{const linked=await api.legend();if(current!==generation)return;if(!linked.length)throw Error('Vínculo ausente');const id=editingTop===null?await api.addTop(data):await api.editTop(editingTop,data);if(!id)throw Error('Sem confirmação');if(current!==generation)return;resetTop();form.hidden=true;await load('tops');status.textContent='TOP salvo com sucesso.';}catch{if(current===generation)say('Não foi possível salvar. Confira o vínculo, o período e se o TOP já foi cadastrado.');}finally{if(authorized)button.disabled=false;}});}
 
  root.addEventListener('ibo-legend-saved',()=>load('legend'));
- root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>{resetTop();load(b.dataset.read);});});
+ root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>{resetTop();if(b.dataset.read==='events')agendaPeriod=30;load(b.dataset.read);});});
  if(!enabled){status.textContent='Serviço indisponível. Recarregue a página.';rejectAccess();}
  if(client){async function check(){conceal();clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;if(!authorized&&protectedMain){rejectAccess();return;}let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);if(authorized)reveal();status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Selecione uma consulta.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation){status.textContent='Não foi possível validar a sessão.';rejectAccess();}}}client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){rejectAccess();authorized=false;clear();root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);status.textContent='Sessão encerrada.';}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(check,0);});window.addEventListener('pageshow',check);}
  window.addEventListener('pagehide',()=>{conceal();authorized=false;resetTop();clear();});
