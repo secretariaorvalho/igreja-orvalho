@@ -1,0 +1,82 @@
+name: IBO Cloudflare production release
+on:
+  push:
+    branches: [ibo-production-release]
+permissions:
+  contents: read
+concurrency:
+  group: ibo-cloudflare-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "298c7ca9cdfa8d5339e89eb6db151813"
+      PROJECT_NAME: ibo-oficial
+      RELEASE_BRANCH: ibo-production-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate application
+        run: |
+          set -euo pipefail
+          node --test tests/*.test.mjs
+          node scripts/build-pages.mjs
+          test -f dist/portal.html
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
+          test -f dist/icon-192.png
+          test -f dist/icon-512.png
+          test -f dist/apple-touch-icon.png
+          test -f dist/_headers
+          if find dist -type f | grep -E '\.(sql|env|md)$|/\.git|preview|rehearsal'; then
+            echo "Private or development file in release"
+            exit 1
+          fi
+      - name: Ensure dedicated production Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          code=$(curl -sS -o /tmp/ibo-project.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url/$PROJECT_NAME")
+          if [ "$code" = "404" ]; then
+            curl --fail-with-body -sS -o /tmp/ibo-project.json -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' -d '{"name":"ibo-oficial","production_branch":"ibo-production-release"}' "$url"
+          elif [ "$code" != "200" ]; then
+            echo "Cloudflare production project lookup failed: HTTP $code"
+            exit 1
+          fi
+          jq -e --arg name "$PROJECT_NAME" --arg branch "$RELEASE_BRANCH" '.success == true and .result.name == $name and .result.production_branch == $branch and .result.source == null' /tmp/ibo-project.json >/dev/null
+          jq -r '.result.subdomain' /tmp/ibo-project.json
+      - name: Publish official static build
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=ibo-oficial --branch=ibo-production-release
+      - name: Verify official release and public routes
+        run: |
+          set -euo pipefail
+          base="https://ibo-oficial.pages.dev"
+          for route in portal area-membro area-legendario content-management legend-management; do
+            curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 25 "$base/$route" -o "/tmp/$route.html"
+            grep -qi '<html' "/tmp/$route.html"
+          done
+          for asset in manifest.webmanifest sw.js icon-192.png icon-512.png apple-touch-icon.png; do
+            curl --fail --silent --show-error --location --retry 3 --max-time 20 "$base/$asset" -o "/tmp/$asset"
+          done
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 -H 'Cache-Control: no-cache' "$base/release.js?release=$GITHUB_SHA&attempt=$attempt" -o /tmp/ibo-release.js && grep -Fq "$GITHUB_SHA" /tmp/ibo-release.js; then
+              echo "Official production release verified: $GITHUB_SHA"
+              exit 0
+            fi
+            echo "Release not yet visible (attempt $attempt/12)"
+            if [ "$attempt" -lt 12 ]; then sleep 5; fi
+          done
+          echo "::error::Official release does not match expected commit $GITHUB_SHA"
+          exit 1
