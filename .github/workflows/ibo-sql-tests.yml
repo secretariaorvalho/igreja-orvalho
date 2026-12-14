@@ -74,3 +74,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/push-delivery-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-prayer-management.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/prayer-management-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-legend-independent-review.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/legend-independent-review-assertions.sql
