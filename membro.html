@@ -112,7 +112,7 @@
 
             <div class="form-grupo">
                 <label for="telefone">Telefone / WhatsApp *</label>
-                <input type="tel" id="telefone" required placeholder="(31) 9xxxx-xxxx" maxlength="20" autocomplete="tel" inputmode="tel">
+                <input type="tel" id="telefone" required placeholder="(31) 99999-9999" maxlength="15" autocomplete="tel" inputmode="tel">
             </div>
 
             <div class="form-grupo">
@@ -252,6 +252,9 @@
                 return;
             }
 
+            const celular = document.getElementById('telefone');
+            if (celular.value && !/^\(\d{2}\) 9\d{4}-\d{4}$/.test(celular.value)) { erro.textContent = 'Informe o celular com DDD e 9 dígitos.'; celular.focus(); return; }
+            const cepField = document.getElementById('cep'); if (!cepField.checkValidity()) { erro.textContent = cepField.validationMessage; cepField.focus(); return; }
             const nome = document.getElementById('nome').value.trim();
             if (nome.length < 2) {
                 erro.textContent = 'Informe seu nome completo.';
@@ -340,5 +343,5 @@
             document.getElementById('sucesso').hidden = true;
         }
     </script>
-</body>
+<script type="module" src="./registration-fields.mjs"></script></body>
 </html>
