@@ -48,7 +48,7 @@ function renderLegendProfile(row){
  if(row.profile_status==='Aguardando aprovação')identity.append(make('p','Aguardando aprovação','legend-profile-pending'));
  const ids=make('p',null,'legend-profile-ids');ids.append(make('span','Nº LGND: '+(row.lgnd_number??'—')),make('span','TOP: '+(row.top??'—')));identity.append(ids);head.append(avatar,identity);card.append(head);
  const detail=make('div',null,'legend-profile-details');const fmt=v=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):v;
- for(const [key,label] of [['top_date','Data inicial'],['track','Track'],['city','Cidade'],['uf','UF'],['country','País'],['birth_date','Nascimento']]){if(!(key in row))continue;const field=make('div',null,'legend-profile-field');field.append(make('small',label),make('strong',String(fmt(row[key])??'—')));detail.append(field);}card.append(detail);output.append(card);
+ for(const [key,label] of [['top_date','Período do TOP'],['track','Track'],['city','Cidade'],['uf','UF'],['country','País'],['birth_date','Nascimento']]){if(!(key in row))continue;const field=make('div',null,'legend-profile-field');field.append(make('small',label),make('strong',String(key==='top_date'?(fmt(row.top_date)??'—')+' a '+(fmt(row.top_end_date)??'término não informado'):(fmt(row[key])??'—'))));detail.append(field);}card.append(detail);output.append(card);
 }
 
 function renderTopList(rows){
