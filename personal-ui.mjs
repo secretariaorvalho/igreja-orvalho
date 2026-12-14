@@ -8,7 +8,7 @@ const root=document.querySelector('[data-ibo-personal]');
 const status=root?.querySelector('[data-personal-status]');
 const output=root?.querySelector('[data-output]');
 let generation=0,authorized=false,editingTop=null;
-const protectedMain=document.body.classList.contains('legend-page')?document.querySelector('main'):null;
+const protectedMain=document.querySelector('main');
 function conceal(){if(protectedMain)protectedMain.style.setProperty('display','none','important');}
 function rejectAccess(){if(!protectedMain)return;conceal();location.replace('./portal.html');}
 function reveal(){if(protectedMain)protectedMain.style.removeProperty('display');}
