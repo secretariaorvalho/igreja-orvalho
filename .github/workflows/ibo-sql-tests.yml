@@ -38,3 +38,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/design-prayer-birthdays-private.sql
           psql -v ON_ERROR_STOP=1 -f db/design-api-bridge.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-content-private.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-content-bridge.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/content-assertions.sql
