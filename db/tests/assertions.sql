@@ -1,0 +1,35 @@
+-- Synthetic assertions, no real data.
+begin;
+insert into auth.users select ('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,4) i;
+insert into auth.sessions select ('10000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid,('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,4) i;
+insert into ibo_next.accounts(user_id,tier) select id,case right(id::text,1) when '1' then 'general' when '2' then 'admin' else 'common' end from auth.users;
+insert into public.membros(id,nome,data_nascimento,situacao,genero) values (1,'Teste A','1990-01-02','Ativo','Masculino'),(2,'Teste B','1991-01-03','Ativo','Masculino');
+insert into ibo_next.member_links values ('00000000-0000-0000-0000-000000000003',1,now(),'00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000004',2,now(),'00000000-0000-0000-0000-000000000001');
+insert into ibo_next.prayer_participants values (1,true),(2,true);
+insert into ibo_next.member_birthday_visibility values(1,true),(2,false);
+do $$ declare r bigint; v bigint; begin
+ if ibo_next.actor_tier() is not null then raise exception 'anonymous accepted'; end if;
+ if has_schema_privilege('authenticated','ibo_next','USAGE') then raise exception 'private schema exposed'; end if;
+ if exists(select 1 from pg_class where relnamespace='ibo_next'::regnamespace and relkind='r' and not relrowsecurity) then raise exception 'RLS missing'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000002"}',true);
+ r:=ibo_next.request_admin('00000000-0000-0000-0000-000000000003','appoint','Synthetic request');
+ begin perform ibo_next.decide_admin(r,true,'Invalid'); raise exception 'admin approved'; exception when raise_exception then if sqlerrm<>'Acesso negado' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000001"}',true);
+ perform ibo_next.decide_admin(r,true,'Synthetic approval');
+ if (select tier from ibo_next.accounts where user_id='00000000-0000-0000-0000-000000000003')<>'admin' then raise exception 'approval failed'; end if;
+ insert into ibo_next.prayer_versions(created_by) values(auth.uid()) returning id into v;
+ begin perform ibo_next.publish_prayer(v); raise exception 'incomplete published'; exception when raise_exception then if sqlerrm<>'Distribuição incompleta' then raise; end if; end;
+ insert into ibo_next.prayer_links values(v,1,2),(v,2,1);
+ perform ibo_next.publish_prayer(v);
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000003"}',true);
+ if (select count(*) from ibo_next.my_member())<>1 or (select member_id from ibo_next.my_member())<>1 then raise exception 'member isolation failed'; end if;
+ if (select count(*) from ibo_next.my_prayer())<>2 then raise exception 'prayer visibility failed'; end if;
+ if (select count(*) from ibo_next.member_birthdays(1))<>1 then raise exception 'birthday consent failed'; end if;
+ if not exists(select 1 from ibo_next.my_notifications() where kind='prayer_changed') then raise exception 'notification missing'; end if;
+ update ibo_next.accounts set blocked=true where user_id=auth.uid();
+ if exists(select 1 from ibo_next.my_member()) or exists(select 1 from ibo_next.my_notifications()) then raise exception 'blocked user accessed'; end if;
+end $$;
+rollback;
