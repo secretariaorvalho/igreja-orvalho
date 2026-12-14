@@ -1,4 +1,4 @@
--- Candidate migration; preserve existing dates without inventing end dates.
+-- Preserve existing dates without inventing end dates.
 begin;
 alter table ibo_next.served_tops add column top_end_date date;
 alter table ibo_next.served_tops add constraint served_top_period_valid check(top_end_date is null or top_end_date>=top_date);
@@ -16,4 +16,5 @@ language sql security invoker set search_path='' as $$ select ibo_next.add_serve
 create function public.ibo_my_served_top_periods() returns table(id bigint,top text,top_date date,top_end_date date,track text,city text,uf text,country text)
 language sql stable security invoker set search_path='' as $$ select t.id,t.top,t.top_date,t.top_end_date,t.track,t.city,t.uf,t.country from ibo_next.my_served_tops() t $$;
 revoke all on function ibo_next.add_served_top_period(text,date,date,text,text,text,text),public.ibo_add_served_top_period(text,date,date,text,text,text,text),public.ibo_my_served_top_periods() from public,anon,authenticated;
+grant execute on function ibo_next.add_served_top_period(text,date,date,text,text,text,text),public.ibo_add_served_top_period(text,date,date,text,text,text,text),public.ibo_my_served_top_periods() to authenticated;
 commit;
