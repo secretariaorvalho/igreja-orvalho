@@ -48,6 +48,10 @@
         .sub { font-size: 14px; color: var(--cor-texto-luz); margin-top: 6px; line-height: 1.4; }
 
         .form-grupo { margin-bottom: 18px; }
+        .endereco-grupo { border: 0; min-width: 0; }
+        .endereco-grupo legend { color: var(--cor-branco); font-weight: 600; margin-bottom: 12px; }
+        .endereco-linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+        @media(max-width:350px) { .endereco-linha { grid-template-columns: 1fr; gap: 0; } }
         label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--cor-accent); }
         input[type="text"], input[type="tel"], input[type="email"], input[type="date"], select {
             width: 100%; padding: 13px 12px; border: 1px solid var(--cor-borda);
@@ -149,10 +153,20 @@
                 </select>
             </div>
 
-            <div class="form-grupo">
-                <label for="endereco">Endereço *</label>
-                <input type="text" id="endereco" required maxlength="200" autocomplete="street-address" placeholder="Rua, número, bairro, cidade">
-            </div>
+            <fieldset class="endereco-grupo">
+                <legend>Endereço residencial</legend>
+                <div class="form-grupo"><label for="cep">CEP *</label><input type="text" id="cep" required maxlength="9" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000"></div>
+                <div class="form-grupo"><label for="logradouro">Rua / Logradouro *</label><input type="text" id="logradouro" required maxlength="90" autocomplete="address-line1"></div>
+                <div class="endereco-linha">
+                    <div class="form-grupo"><label for="numero">Número *</label><input type="text" id="numero" required maxlength="12" placeholder="Número ou S/N"></div>
+                    <div class="form-grupo"><label for="complemento">Complemento</label><input type="text" id="complemento" maxlength="40" autocomplete="address-line2"></div>
+                </div>
+                <div class="form-grupo"><label for="bairro">Bairro *</label><input type="text" id="bairro" required maxlength="60" autocomplete="address-level3"></div>
+                <div class="endereco-linha">
+                    <div class="form-grupo"><label for="cidade">Cidade *</label><input type="text" id="cidade" required maxlength="60" autocomplete="address-level2"></div>
+                    <div class="form-grupo"><label for="uf">Estado *</label><select id="uf" required autocomplete="address-level1"><option value="">UF</option><option value="AC">AC</option><option value="AL">AL</option><option value="AP">AP</option><option value="AM">AM</option><option value="BA">BA</option><option value="CE">CE</option><option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option><option value="MA">MA</option><option value="MT">MT</option><option value="MS">MS</option><option value="MG">MG</option><option value="PA">PA</option><option value="PB">PB</option><option value="PR">PR</option><option value="PE">PE</option><option value="PI">PI</option><option value="RJ">RJ</option><option value="RN">RN</option><option value="RS">RS</option><option value="RO">RO</option><option value="RR">RR</option><option value="SC">SC</option><option value="SP">SP</option><option value="SE">SE</option><option value="TO">TO</option></select></div>
+                </div>
+            </fieldset>
 
             <div class="form-grupo">
                 <label for="batismo">Data de batismo (opcional, se for batizado)</label>
@@ -247,7 +261,12 @@
                 ['genero', 'Selecione o gênero.'],
                 ['estado-civil', 'Selecione o estado civil.'],
                 ['ministerio', 'Selecione o ministério que deseja servir (ou "Ainda não sei").'],
-                ['endereco', 'Informe seu endereço.']
+                ['cep', 'Informe seu CEP.'],
+                ['logradouro', 'Informe a rua.'],
+                ['numero', 'Informe o número ou S/N.'],
+                ['bairro', 'Informe o bairro.'],
+                ['cidade', 'Informe a cidade.'],
+                ['uf', 'Selecione o estado.']
             ];
             for (const [id, msg] of obrigatorios) {
                 if (!document.getElementById(id).value.trim()) { erro.textContent = msg; document.getElementById(id).focus(); return; }
@@ -256,6 +275,11 @@
                 erro.textContent = 'Confira o telefone (com DDD).';
                 return;
             }
+            const val = id => document.getElementById(id).value.trim();
+            const cep = val('cep').replace(/\D/g, '');
+            if (!/^\d{8}$/.test(cep)) { erro.textContent = 'Informe um CEP com 8 números.'; document.getElementById('cep').focus(); return; }
+            const endereco = [val('logradouro'), val('numero'), val('complemento'), val('bairro'), val('cidade') + '/' + val('uf'), 'CEP ' + cep.slice(0,5) + '-' + cep.slice(5)].filter(Boolean).join(', ');
+            if (endereco.length > 200) { erro.textContent = 'Endereço muito longo. Abrevie sem perder informações.'; return; }
             const ministerioEscolha = document.getElementById('ministerio').value;
             const email = document.getElementById('email').value.trim();
             if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -282,7 +306,7 @@
                 genero: document.getElementById('genero').value,
                 estado_civil: document.getElementById('estado-civil').value,
                 email: email || null,
-                endereco: document.getElementById('endereco').value.trim() || null,
+                endereco,
                 data_batismo: document.getElementById('batismo').value || null,
                 situacao: 'Aguardando aprovação', // a secretaria confere e aprova no painel
                 ministerio: 'Nenhum',
