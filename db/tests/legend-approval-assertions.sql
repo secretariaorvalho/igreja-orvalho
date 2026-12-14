@@ -28,11 +28,11 @@ do $$ declare g bigint; v timestamptz; l bigint; begin
  begin perform public.ibo_legend_approve('92000000-0000-0000-0000-000000000002',g,v-interval '1 second'); raise exception 'Stale approval'; exception when raise_exception then if sqlerrm<>'Cadastro alterado ou inexistente' then raise; end if; end;
  l:=public.ibo_legend_approve('92000000-0000-0000-0000-000000000002',null,v);
  if l is null or l<>current_setting('ibo.test.direct_id')::bigint or exists(select 1 from public.ibo_legend_pending() where user_id='92000000-0000-0000-0000-000000000002') then raise exception 'Approval did not link the original direct record'; end if;
-end $;
+end $$;
 reset role;
-do $ begin
+do $$ begin
  if not exists(select 1 from ibo_next.legend_members where id=current_setting('ibo.test.direct_id')::bigint and user_id='92000000-0000-0000-0000-000000000002' and street='Rua preservada' and birthday_visible) then raise exception 'Direct record fields were not preserved'; end if;
-end $;
+end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','92000000-0000-0000-0000-000000000002',true);
 select set_config('request.jwt.claims','{"session_id":"93000000-0000-0000-0000-000000000002"}',true);
