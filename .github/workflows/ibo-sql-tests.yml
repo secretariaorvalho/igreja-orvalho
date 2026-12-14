@@ -63,3 +63,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/member-link-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-content-management.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/content-management-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-personal-preferences.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/preferences-assertions.sql
