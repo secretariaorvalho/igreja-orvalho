@@ -37,3 +37,14 @@ body.legend-page [data-output]{--agenda-accent:#ffab63;--agenda-card:#26211d;--a
 [data-output] .agenda-detail .agenda-description{white-space:pre-wrap;margin-top:6px}
 [data-output] .agenda-detail button{margin-top:8px}
 @media(max-width:480px){[data-output] .agenda-period{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}[data-output] .agenda-event{gap:10px;padding:10px}[data-output] .agenda-date{flex-basis:51px;min-height:56px}[data-output] .agenda-detail h4{font-size:15px}}
+
+/* Approved compact header and welcome position, shared by both areas. */
+body.member-home .member-header.member-header-compact,body.legend-page .member-header.member-header-compact{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:3px;margin:0 0 10px;padding-top:10px}
+.member-header-compact .brand{grid-column:1/-1;grid-row:1}
+.member-header-compact h1{grid-column:1;grid-row:2;min-width:0}
+.member-header-compact p{grid-column:1/-1;grid-row:3}
+body.member-home .member-header-compact .member-utility,body.legend-page .member-header-compact .member-utility{grid-column:2;grid-row:2;justify-content:flex-end;align-items:center;white-space:nowrap;margin:0;padding:0}
+body.member-home .member-results.personal-welcome,body.legend-page .legend-live.personal-welcome{margin:0 0 12px;padding:14px 18px}
+.personal-welcome h2{margin-top:0;margin-bottom:7px}
+.personal-welcome [data-personal-status]{margin:0;line-height:1.4}
+@media(max-width:480px){body.member-home .member-header.member-header-compact,body.legend-page .member-header.member-header-compact{column-gap:8px;padding-top:7px;margin-bottom:8px}.member-header-compact h1{font-size:clamp(19px,5.4vw,26px)!important}.member-header-compact .member-utility a{font-size:12px}body.member-home .member-results.personal-welcome,body.legend-page .legend-live.personal-welcome{padding:12px 14px;margin-bottom:10px}}
