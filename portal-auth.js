@@ -24,13 +24,15 @@
       }
       el("portal-login").hidden = true;
       el("portal-signout").hidden = false;
-      const result = await client.from("perfis").select("papel").eq("user_id", data.user.id).maybeSingle();
+      const [result,tierResult] = await Promise.all([client.from("perfis").select("papel").eq("user_id", data.user.id).maybeSingle(),client.rpc("ibo_my_access_tier")]);
       if (current !== revision) return;
-      const allowed = !result.error && ["admin","secretaria","jornada","lider"].includes(result.data?.papel);
+      const tier = tierResult.error ? null : tierResult.data;
+      const privileged = ["general","admin"].includes(tier);
+      const allowed = privileged || (tier === "common" && !result.error && ["secretaria","jornada","lider"].includes(result.data?.papel));
       el("portal-admin").hidden = !allowed;
       el("portal-admin-locked").hidden = allowed;
-      el("portal-admin-requests").hidden = !!result.error || result.data?.papel !== "admin";
-      el("portal-status").textContent = allowed ? "Acesso administrativo disponível. Novas áreas em desenvolvimento." : "Conta autenticada. Nenhuma área operacional disponível no portal.";
+      el("portal-admin-requests").hidden = !privileged;
+      el("portal-status").textContent = tier === "general" ? "Administrador geral" : tier === "admin" ? "Administrador" : allowed ? "Acesso à Gestão disponível." : "Conta autenticada.";
     } catch {
       if (current !== revision) return;
       clear();
