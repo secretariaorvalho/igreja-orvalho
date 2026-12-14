@@ -1,0 +1,22 @@
+begin;
+insert into auth.users select ('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,3) i;
+insert into auth.sessions select ('10000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid,('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,3) i;
+insert into ibo_next.accounts(user_id,tier) select id,case right(id::text,1) when '1' then 'general' when '2' then 'admin' else 'common' end from auth.users;
+do $$ begin
+ begin perform public.salvar_permissoes('secretaria',array['me']); raise exception 'anonymous allowed'; exception when raise_exception then if sqlerrm<>'Apenas o Administrador Geral configura os acessos legados.' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000002"}',true);
+ begin perform public.salvar_permissoes('secretaria',array['me']); raise exception 'admin allowed'; exception when raise_exception then if sqlerrm<>'Apenas o Administrador Geral configura os acessos legados.' then raise; end if; end;
+ if not public.ibo_can_create_common_user() then raise exception 'admin cannot create common'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000003"}',true);
+ if public.ibo_can_create_common_user() then raise exception 'common creator accepted'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ perform set_config('request.jwt.claims','{"session_id":"10000000-0000-0000-0000-000000000001"}',true);
+ perform public.salvar_permissoes('secretaria',array['me','mv','me']);
+ if (select count(*) from public.permissoes_acesso where papel='secretaria')<>2 or (select count(*) from ibo_next.profile_permissions where profile_code='secretaria')<>2 then raise exception 'sync failed'; end if;
+ begin perform public.salvar_permissoes('secretaria',array['*']); raise exception 'invalid permission accepted'; exception when raise_exception then if sqlerrm<>'Permissão desconhecida.' then raise; end if; end;
+ delete from auth.sessions where user_id=auth.uid();
+ if public.ibo_can_create_common_user() then raise exception 'revoked session accepted'; end if;
+end $$;
+rollback;
