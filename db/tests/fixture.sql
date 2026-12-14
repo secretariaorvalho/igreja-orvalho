@@ -13,3 +13,5 @@ insert into public.permissoes_acesso values('secretaria','mv');
 
 create role service_role nologin;
 create table public.perfis(user_id uuid primary key references auth.users(id),papel text not null default 'pendente');
+
+create function public.codigos_permissao() returns text[] language sql immutable as $$ select array['mv','me','mc','cv']::text[] $$;
