@@ -51,3 +51,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/activation-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-direct-admin-decision.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/direct-admin-assertions.sql
+
+          psql -v ON_ERROR_STOP=1 -f db/design-legend-profile-requests.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/legend-profile-assertions.sql
