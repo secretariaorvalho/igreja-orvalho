@@ -101,10 +101,11 @@
         <div class="topo">
             <div class="gota"><img src="./icon.svg" alt="" width="48" height="48"></div>
             <h1>Igreja Batista Orvalho</h1>
-            <p class="sub">Cadastro de membro. Preencha seus dados; a secretaria vai conferir e confirmar o seu cadastro.</p>
+            <p class="sub">Cadastro IBO. Preencha seus dados, mesmo que já seja membro. A secretaria vai conferir e confirmar seu cadastro.</p>
         </div>
 
         <form id="form" onsubmit="enviar(event)" novalidate>
+            <div class="form-grupo"><label for="membro-preexistente">Você já é membro da IBO? *</label><select id="membro-preexistente" required><option value="" selected disabled>Selecione</option><option value="sim">Sim, já sou membro</option><option value="nao">Não, desejo me tornar membro</option></select></div>
             <div class="form-grupo">
                 <label for="nome">Nome completo *</label>
                 <input type="text" id="nome" maxlength="120" autocomplete="name" required>
@@ -194,7 +195,7 @@
             <div class="check">✓</div>
             <h2>Cadastro enviado!</h2>
             <p>Obrigado! A nossa secretaria vai conferir os seus dados e confirmar o seu cadastro. Deus abençoe!</p>
-            <button type="button" class="botao link-novo" onclick="novoCadastro()">Fazer outro cadastro</button>
+            <a class="botao link-novo" style="display:block;text-decoration:none" href="./solicitar-acesso.html">Criar conta ou vincular acesso ao aplicativo</a><p style="margin-top:12px">O acesso depende da conferência pela secretaria.</p>
         </div>
 
         <p class="rodape">Seus dados ficam protegidos e só a secretaria da igreja tem acesso.</p>
@@ -261,6 +262,7 @@
                 return;
             }
             const obrigatorios = [
+                ['membro-preexistente', 'Informe se você já é membro da IBO.'],
                 ['telefone', 'Informe seu telefone.'],
                 ['nascimento', 'Informe sua data de nascimento.'],
                 ['genero', 'Selecione o gênero.'],
@@ -306,6 +308,7 @@
 
             const { error } = await db.from('membros').insert({
                 nome,
+                membro_preexistente: document.getElementById('membro-preexistente').value === 'sim',
                 telefone: document.getElementById('telefone').value.trim() || null,
                 data_nascimento: document.getElementById('nascimento').value || null,
                 genero: document.getElementById('genero').value,
