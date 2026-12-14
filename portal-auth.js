@@ -5,6 +5,7 @@
   let revision = 0;
   function clear() {
     el("portal-admin").hidden = true;
+    el("portal-admin-requests").hidden = true;
     el("portal-signout").hidden = true;
   }
   async function refresh() {
@@ -26,6 +27,7 @@
       if (current !== revision) return;
       const allowed = !result.error && ["admin","secretaria","jornada","lider"].includes(result.data?.papel);
       el("portal-admin").hidden = !allowed;
+      el("portal-admin-requests").hidden = !!result.error || result.data?.papel !== "admin";
       el("portal-status").textContent = allowed ? "Acesso administrativo disponível. Novas áreas em desenvolvimento." : "Conta autenticada. Nenhuma área operacional disponível no portal.";
     } catch {
       if (current !== revision) return;
