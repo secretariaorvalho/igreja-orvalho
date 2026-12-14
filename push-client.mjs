@@ -24,7 +24,8 @@ export async function enablePush(client,publicKey){
  const verify=await client.auth.getUser();
  if(verify.error||verify.data?.user?.id!==data.user.id)throw Error("Sessão alterada");
  const result=await client.rpc("ibo_register_push_device",{p_endpoint:s.endpoint,p_key:s.keys.p256dh,p_auth:s.keys.auth});
- if(result.error||result.data!==true)throw Error("Cadastro não concluído");
+ const after=await client.auth.getUser();
+ if(result.error||result.data!==true||after.error||after.data?.user?.id!==data.user.id)throw Error("Cadastro não concluído");
  return true;
  }catch(e){if(created)await sub.unsubscribe().catch(()=>{});throw e;}
 }
@@ -38,3 +39,5 @@ export async function disablePush(client){
  if(result.error)throw Error("Dispositivo desativado; limpeza no servidor pendente");
  return true;
 }
+
+export async function pushEnabled(){if(!supportsPush())return false;const reg=await navigator.serviceWorker.getRegistration();return !!(await reg?.pushManager?.getSubscription());}
