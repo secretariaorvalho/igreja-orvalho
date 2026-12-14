@@ -14,3 +14,26 @@ body.member-home .member-bell,body.legend-page .member-bell{width:42px;height:42
 @media(max-width:480px){body.member-home .member-top,body.legend-page .member-top{gap:7px;padding-bottom:7px}body.member-home .member-header,body.legend-page .member-header{padding-top:6px}body.member-home .member-utility,body.legend-page .member-utility{margin-bottom:10px}}
 
 .prayer-personal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0}.prayer-personal-card{background:linear-gradient(145deg,#103747,#082632);border:1px solid #43899d;border-radius:14px;padding:20px;min-width:0}.prayer-personal-card h3{color:#81d9e8;font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 12px}.prayer-personal-card strong{font-size:19px;overflow-wrap:anywhere}.prayer-personal-card p{font-size:13px;margin:10px 0 0}.prayer-verse{text-align:center;font-style:italic;font-size:13px;margin:18px 0 0}
+
+/* Calendar cards: shared layout, independent area palettes. */
+[data-output]{--agenda-accent:#a5e6ec;--agenda-card:#103747;--agenda-date:#082631;--agenda-border:#43899d88;--agenda-muted:#b9d4dc;--agenda-selected:#226071}
+body.legend-page [data-output]{--agenda-accent:#ffab63;--agenda-card:#26211d;--agenda-date:#38271b;--agenda-border:#76523888;--agenda-muted:#d1c1b2;--agenda-selected:#a84c17}
+[data-output] .agenda-period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+[data-output] .agenda-period button{min-width:0;min-height:40px;padding:8px 4px;border:1px solid var(--agenda-border);border-radius:9px;background:var(--agenda-card);color:#f8fafb;font-size:13px;font-weight:600}
+[data-output] .agenda-period button[aria-pressed=true]{background:var(--agenda-selected);border-color:var(--agenda-accent)}
+[data-output] .agenda-custom{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:10px 0}
+[data-output] .agenda-custom label{display:grid;gap:5px;flex:1;min-width:120px;font-size:13px;color:var(--agenda-muted)}
+[data-output] .agenda-custom input{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:8px;background:var(--agenda-card);color:#fff;border:1px solid var(--agenda-border);border-radius:8px;color-scheme:dark}
+[data-output] .agenda-count{font-size:13px;color:var(--agenda-muted);margin:10px 0 16px}
+[data-output] .agenda-month{display:grid;gap:8px;padding:0;margin:0 0 18px;border:0;background:none;box-shadow:none}
+[data-output] .agenda-month-heading{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--agenda-accent);margin:3px 0;padding:0}
+[data-output] .agenda-event{display:flex;align-items:flex-start;gap:14px;min-width:0;border:1px solid var(--agenda-border);background:var(--agenda-card);border-radius:12px;padding:12px;margin:0}
+[data-output] .agenda-date{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 58px;min-height:61px;border-radius:9px;background:var(--agenda-date);color:var(--agenda-accent);gap:0}
+[data-output] .agenda-date span{font-size:11px;font-weight:650;line-height:1.4}
+[data-output] .agenda-date strong{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+[data-output] .agenda-detail{min-width:0;flex:1}
+[data-output] .agenda-detail h4{font-size:16px;line-height:1.35;margin:1px 0 4px;color:#f8fafb;overflow-wrap:anywhere}
+[data-output] .agenda-detail p{font-size:13px;line-height:1.45;margin:2px 0;color:var(--agenda-muted);overflow-wrap:anywhere}
+[data-output] .agenda-detail .agenda-description{white-space:pre-wrap;margin-top:6px}
+[data-output] .agenda-detail button{margin-top:8px}
+@media(max-width:480px){[data-output] .agenda-period{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}[data-output] .agenda-event{gap:10px;padding:10px}[data-output] .agenda-date{flex-basis:51px;min-height:56px}[data-output] .agenda-detail h4{font-size:15px}}
