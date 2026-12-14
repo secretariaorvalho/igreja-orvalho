@@ -6,7 +6,6 @@
   function clear() {
     el("portal-admin").hidden = true;
     el("portal-admin-locked").hidden = false;
-    el("portal-admin-requests").hidden = true;
     el("portal-signout").hidden = true;
   }
   async function refresh() {
@@ -31,7 +30,6 @@
       const allowed = privileged || (tier === "common" && !result.error && ["secretaria","jornada","lider"].includes(result.data?.papel));
       el("portal-admin").hidden = !allowed;
       el("portal-admin-locked").hidden = allowed;
-      el("portal-admin-requests").hidden = !privileged;
       el("portal-status").textContent = tier === "general" ? "Administrador geral" : tier === "admin" ? "Administrador" : allowed ? "Acesso à Gestão disponível." : "Conta autenticada.";
     } catch {
       if (current !== revision) return;
