@@ -4,7 +4,7 @@ const enabled=typeof window.supabase?.createClient==='function';
 const client=enabled?window.supabase?.createClient("https://vjctainlubvwtwbonwbu.supabase.co","sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr"):null;
 const api=createIboApi(client,{enabled});
 const root=document.querySelector('[data-ibo-personal]');
-const status=root?.querySelector('[role=status]');
+const status=root?.querySelector('[data-personal-status]');
 const output=root?.querySelector('[data-output]');
 let generation=0,authorized=false;
 const labels={title:'Título',body:'Conteúdo',starts_at:'Início',ends_at:'Término',location:'Local',full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data inicial',top_end_date:'Data final',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
@@ -20,7 +20,7 @@ function render(rows){
   for(const [key,label] of Object.entries(labels)){
    if(!(key in row))continue;
    const dt=document.createElement('dt');dt.textContent=label;
-   const dd=document.createElement('dd');dd.textContent=typeof row[key]==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row[key]) ? row[key].split('-').reverse().join('/') : String(row[key]??'—');
+   const dd=document.createElement('dd');dd.textContent=typeof row[key]==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row[key]) ? row[key].split('-').reverse().join('/') : typeof row[key]==='string' && ['starts_at','ends_at','created_at','read_at'].includes(key) && Number.isFinite(Date.parse(row[key])) ? new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(row[key])) : String(row[key]??'—');
    item.append(dt,dd);
   }
   if(row.kind==='event' && (row.registration_open===true||row.registered===true)){
@@ -36,6 +36,7 @@ function render(rows){
  }
 }
 async function load(key){
+ if(!authorized||!readers[key])return;
  clear();const current=generation;status.textContent='Consultando...';
  try{const rows=await readers[key]();if(current!==generation)return;render(rows);status.textContent=rows.length?'Consulta concluída.':'Nenhum registro disponível.';}
  catch{if(current===generation){clear();status.textContent='Não foi possível consultar. Verifique sua sessão e autorização.';}}
@@ -43,7 +44,7 @@ async function load(key){
 async function mutate(button,action,key){
  const current=generation;button.disabled=true;
  try{const result=await action();if(result===false)throw Error('Operação não confirmada');if(current===generation)await load(key);}
- catch{if(current===generation){status.textContent='Não foi possível salvar. Verifique seu vínculo de Legendário e se este TOP já está cadastrado.';button.disabled=false;}}
+ catch{if(current===generation){status.textContent=key==='events'?'Não foi possível alterar a inscrição. Confira as vagas e o prazo.':'Não foi possível concluir a operação. Tente novamente.';button.disabled=false;}}
 }
 if(root){
  const form=root.querySelector('[data-top-form]');
@@ -52,6 +53,6 @@ if(root){
 
  root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>load(b.dataset.read));});
  if(!enabled)status.textContent='Serviço indisponível. Recarregue a página.';
- if(client){async function check(){clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Selecione uma consulta.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation)status.textContent='Não foi possível validar a sessão.';}}client.auth.onAuthStateChange(()=>setTimeout(check,0));window.addEventListener('pageshow',check);}
- window.addEventListener('pagehide',clear);
+ if(client){async function check(){clear();const current=generation;authorized=false;root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);try{const {data,error}=await client.auth.getUser();if(current!==generation)return;authorized=!error&&!!data?.user?.id;let linked=false;if(authorized&&form){try{linked=(await api.legend()).length>0;}catch{linked=false;}if(current!==generation)return;}root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=!authorized);if(form&&!linked)form.querySelectorAll('input,button').forEach(x=>x.disabled=true);status.textContent=authorized?(form&&!linked?'Sua conta ainda não possui vínculo ativo de Legendário. Solicite a vinculação à Gestão.':'Selecione uma consulta.'):'Entre pelo portal para acessar seus dados.';}catch{if(current===generation)status.textContent='Não foi possível validar a sessão.';}}client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){authorized=false;clear();root.querySelectorAll('[data-read], [data-top-form] input, [data-top-form] button').forEach(x=>x.disabled=true);status.textContent='Sessão encerrada.';}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(check,0);});window.addEventListener('pageshow',check);}
+ window.addEventListener('pagehide',()=>{authorized=false;clear();});
 }
