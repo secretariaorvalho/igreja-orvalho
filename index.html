@@ -2515,6 +2515,9 @@
                 info.innerHTML = m.consentimento_em
                     ? `Consentimento LGPD registrado em ${formatarDataHora(m.consentimento_em)} (termo ${esc(m.consentimento_versao)}).`
                     : 'Consentimento LGPD: sem registro neste cadastro.';
+                if (m.membro_preexistente != null) {
+                    info.innerHTML += '<br>Vínculo informado: <strong>' + (m.membro_preexistente ? 'Já era membro da IBO' : 'Deseja se tornar membro') + '</strong>.';
+                }
                 if (m.ministerio_interesse) {
                     info.innerHTML += `<br>Ministério de interesse informado no cadastro: <strong>${esc(m.ministerio_interesse)}</strong>${m.situacao === 'Aguardando aprovação' && m.ministerio === 'Nenhum' ? ' (será vinculado ao aprovar)' : ''}.`;
                 }
