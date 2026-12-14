@@ -7,9 +7,10 @@ const root=document.querySelector('[data-ibo-personal]');
 const status=root?.querySelector('[role=status]');
 const output=root?.querySelector('[data-output]');
 let generation=0;
-const labels={full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
+const labels={title:'Título',body:'Conteúdo',starts_at:'Início',ends_at:'Término',location:'Local',full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
 const month=()=>Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
-const readers={member:()=>api.member(),legend:()=>api.legend(),tops:()=>api.tops(),prayer:()=>api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
+const audience=document.body.classList.contains('legend-page')?'legend':'church';
+const readers={events:()=>api.content(audience,'event'),announcements:()=>api.content(audience,'announcement'),devotionals:()=>api.content(audience,'devotional'),member:()=>api.member(),legend:()=>api.legend(),tops:()=>api.tops(),prayer:()=>api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
 function clear(){generation++;output?.replaceChildren();}
 function render(rows){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
@@ -22,6 +23,15 @@ function render(rows){
    const dd=document.createElement('dd');dd.textContent=String(row[key]??'—');
    item.append(dt,dd);
   }
+  if(row.kind==='event' && (row.registration_open===true||row.registered===true)){
+   const button=document.createElement('button');button.type='button';button.textContent=row.registered?'Cancelar inscrição':'Inscrever-me';
+   button.addEventListener('click',()=>mutate(button,()=>api.registerEvent(row.id,row.registered===true),'events'));
+   item.append(button);
+  }
+  if('read_at' in row && !row.read_at){
+   const button=document.createElement('button');button.type='button';button.textContent='Marcar como lida';
+   button.addEventListener('click',()=>mutate(button,()=>api.readNotification(row.id),'notifications'));item.append(button);
+  }
   output.append(item);
  }
 }
@@ -30,7 +40,16 @@ async function load(key){
  try{const rows=await readers[key]();if(current!==generation)return;render(rows);status.textContent=rows.length?'Consulta concluída.':'Nenhum registro disponível.';}
  catch{if(current===generation){clear();status.textContent='Não foi possível consultar. Verifique sua sessão e autorização.';}}
 }
+async function mutate(button,action,key){
+ const current=generation;button.disabled=true;
+ try{await action();if(current===generation)await load(key);}
+ catch{if(current===generation){status.textContent='Não foi possível confirmar a operação. Consulte novamente.';button.disabled=false;}}
+}
 if(root){
+ const form=root.querySelector('[data-top-form]');
+ if(form){form.querySelectorAll('input,button').forEach(x=>x.disabled=!enabled);
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!enabled)return;const data=Object.fromEntries(new FormData(form));await mutate(form.querySelector('button'),()=>api.addTop(data),'tops');form.querySelector('button').disabled=!enabled;});}
+
  root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=!enabled;b.addEventListener('click',()=>load(b.dataset.read));});
  if(!enabled)status.textContent='Integração preparada. Acesso real ainda desativado.';
  if(client)client.auth.onAuthStateChange(()=>{clear();status.textContent='Sessão atualizada. Consulte novamente.';});
