@@ -1645,7 +1645,7 @@
                 document.getElementById('acessos-chips').innerHTML = Object.keys(rot).map(k =>
                     `<button type="button" class="botao botao-secundario chip-acesso${k === sel ? ' ativo' : ''}" onclick="app.escolherAcesso('${k}')">${rot[k]}</button>`).join('');
                 document.getElementById('acessos-desc').textContent = desc[sel];
-                const trava = ['admin','general','membro'].includes(sel) || this.perfil?.tier !== 'general';
+                const trava = ['admin','general','membro'].includes(sel) || !['general','admin'].includes(this.perfil?.tier);
                 const marcadas = ['admin','general'].includes(sel) ? new Set(GRUPOS_ACESSO.flatMap(g => g[1].map(i => i[0]))) : (this.acessosDados[sel] || new Set());
                 if (sel === 'membro') {
                     document.getElementById('acessos-lista').innerHTML = '<div class="acessos-grupo"><h4>Área pessoal</h4><p>Meu perfil, célula, ministérios, agenda, aniversariantes, oração, comunicados e devocionais, conforme vínculo e permissões do sistema.</p><p>As permissões pessoais não são editáveis nesta tela legada.</p></div>';
@@ -1671,7 +1671,7 @@
             },
 
             async salvarAcessos() {
-                if (!this.perfil || this.perfil.tier !== 'general' || !['secretaria','jornada','lider'].includes(this.acessoSel)) return;
+                if (!this.perfil || !['general','admin'].includes(this.perfil.tier) || !['secretaria','jornada','lider'].includes(this.acessoSel)) return;
                 const btn = document.getElementById('btn-salvar-acessos');
                 btn.disabled = true;
                 const { error } = await db.rpc('salvar_permissoes', { p_papel: this.acessoSel, p_permissoes: [...this.acessosDados[this.acessoSel]] });
