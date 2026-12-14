@@ -1,4 +1,4 @@
-import {generate,validate,reconcile} from './prayer-network.mjs';
+import {generate,validate,reconcilePublished} from './prayer-network.mjs';
 const el=id=>document.getElementById(id),panel=el('management'),status=el('status');
 const client=window.supabase?.createClient('https://vjctainlubvwtwbonwbu.supabase.co','sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr');
 let owner=null,snapshot=null,draft=null,busy=false,epoch=0;
@@ -12,7 +12,7 @@ async function load(){clear();status.textContent='Validando acesso...';const g=e
 function change(fn){if(busy||!snapshot||!owner)return;try{fn();render();status.textContent='Rascunho local atualizado. Revise antes de publicar.';}catch{status.textContent='Distribuição inválida. Atualize os participantes ou gere uma nova distribuição.';}}
 el('reload').onclick=()=>{if(!busy)load();};
 el('generate').onclick=()=>change(()=>{if(snapshot.published_version&&!confirm('Gerar nova distribuição, substituindo os vínculos atuais no rascunho?'))return;draft=generate(snapshot.people);});
-el('preserve').onclick=()=>change(()=>{const current=snapshot.people;const ids=new Set(snapshot.links.flatMap(e=>[e.from,e.to]));const previous=current.filter(p=>ids.has(p.id));if(previous.length!==ids.size)throw Error('Participantes anteriores indisponíveis');draft=reconcile(previous,snapshot.links,current);});
+el('preserve').onclick=()=>change(()=>{draft=reconcilePublished(snapshot.links,snapshot.people);});
 el('swap').onclick=()=>change(()=>{if(!draft)return;const links=draft.links.map(e=>({...e})),x=links.find(e=>e.from===el('first').value),y=links.find(e=>e.from===el('second').value);if(!x||!y||x===y)throw Error();[x.to,y.to]=[y.to,x.to];validate(snapshot.people,links);draft={...draft,links};});
 el('publish').onclick=async()=>{if(busy||!draft||!snapshot||!owner)return;if(!confirm('Publicar esta distribuição para os participantes?'))return;const g=epoch;busy=true;render();try{validate(snapshot.people,draft.links);const version=await rpc('ibo_save_prayer_draft',{p_base:snapshot.published_version,p_links:draft.links});if(g!==epoch)return;if(!Number.isSafeInteger(Number(version))||Number(version)<1)throw Error();const ok=await rpc('ibo_confirm_prayer_draft',{p_version:version,p_base:snapshot.published_version});if(ok!==true)throw Error();if(g===epoch)await load();}catch{if(g===epoch)status.textContent='Publicação não confirmada. Atualize a consulta e confira a versão publicada.';}finally{busy=false;render();}};
 if(client){client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){clear();status.textContent='Sessão encerrada.';}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(()=>{if(!busy)load();},0);});window.addEventListener('pagehide',clear);window.addEventListener('pageshow',()=>{if(!busy)load();});}else status.textContent='Não foi possível iniciar a conexão.';
