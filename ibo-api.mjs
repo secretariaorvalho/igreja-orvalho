@@ -15,7 +15,7 @@ export function createIboApi(client,{enabled=false}={}){
  const month=n=>{if(!Number.isInteger(n)||n<1||n>12)throw new Error('Mês inválido.');return n;};
  return Object.freeze({
   member:()=>call('ibo_my_member'),
-  legend:()=>call('ibo_my_legend'),
+  legend:()=>call('ibo_my_legend_period'),
   tops:()=>call('ibo_my_served_top_roles'),
   addTop:({top,date,endDate,track,city,uf=null,country,servedRoles})=>call('ibo_add_served_top_roles',{p_top:top,p_date:date,p_end_date:endDate,p_track:track,p_city:city,p_uf:uf,p_country:country,p_roles:servedRoles}),
   editTop:(id,{top,date,endDate,track,city,uf=null,country,servedRoles})=>call('ibo_edit_served_top',{p_id:id,p_top:top,p_date:date,p_end_date:endDate,p_track:track,p_city:city,p_uf:uf,p_country:country,p_roles:servedRoles}),
