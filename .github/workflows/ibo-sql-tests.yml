@@ -68,3 +68,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/design-push-devices.sql
           psql -v ON_ERROR_STOP=1 -f db/design-push-bridge.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/push-device-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-push-scheduling.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/push-scheduling-assertions.sql
