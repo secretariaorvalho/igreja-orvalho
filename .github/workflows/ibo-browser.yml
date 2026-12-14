@@ -15,5 +15,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts @playwright/test@1.56.1
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Install browser dependencies without unrelated Microsoft repository
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if [ -f "$f" ] && grep -q 'packages.microsoft.com' "$f" && ! grep -qE 'archive.ubuntu.com|security.ubuntu.com' "$f"; then
+              sudo mv "$f" "$f.disabled"
+            fi
+          done
+          npx playwright install --with-deps chromium webkit
       - run: npx playwright test tests/browser.spec.cjs --workers=1
