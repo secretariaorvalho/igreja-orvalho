@@ -691,7 +691,7 @@
                         <div class="tabela-container">
                             <table>
                                 <thead>
-                                    <tr><th>Ministério</th><th>Líder</th><th>Membros</th><th>Ações</th></tr>
+                                    <tr><th>Ministério</th><th>Líder</th><th>Vice-líder</th><th>Membros</th><th>Ações</th></tr>
                                 </thead>
                                 <tbody id="tabela-ministerios"></tbody>
                             </table>
@@ -859,7 +859,7 @@
                 <div class="form-grupo">
                     <label>Nome do ministério *</label>
                     <input type="text" id="ministerio-nome" required minlength="2" maxlength="60">
-                </div><div class="form-grupo" id="ministerio-lider-grupo"><label for="ministerio-lider">Líder do ministério</label><select id="ministerio-lider"><option value="">Sem líder definido</option></select></div>
+                </div><div class="form-grupo" id="ministerio-lider-grupo"><label for="ministerio-lider">Líder do ministério</label><select id="ministerio-lider"><option value="">Sem líder definido</option></select><label for="ministerio-vice">Vice-líder do ministério</label><select id="ministerio-vice"><option value="">Sem vice-líder definido</option></select></div>
                 <div class="botoes-modal">
                     <button type="button" class="botao botao-perigo" id="btn-apagar-ministerio" onclick="app.apagarMinisterio()" hidden>Apagar</button>
                     <button type="button" class="botao botao-secundario" onclick="app.fecharModalMinisterio()">Cancelar</button>
@@ -1634,20 +1634,29 @@
 
             desenharAcessos() {
                 const sel = this.acessoSel;
-                const rot = { general: 'Administrador Geral', admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder', membro: 'Membro' };
+                const rot = { general: 'Administrador Geral', admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider_depto: 'Líder de Departamento', vice_lider_depto: 'Vice-líder de Departamento', lider: 'Líder de Célula', vice_lider_celula: 'Vice-líder de Célula', membro: 'Membro' };
                 const desc = {
                     general: 'Acesso administrativo geral, incluindo nomeação e revogação de administradores. Perfil protegido.',
                     membro: 'Acesso à área pessoal mediante vínculo cadastral aprovado. Sem acesso administrativo por padrão.',
                     admin: 'Acesso administrativo. Nomeação e revogação de administradores dependem do administrador geral.',
                     secretaria: 'Rotina da secretaria.',
                     jornada: 'Cadastra membros e apaga visitantes sem aprovação (conforme as caixas).',
-                    lider: 'Consulta. Vê apenas os dados da própria célula.'
+                    lider: 'Consulta. Vê apenas os dados da própria célula.',
+                    vice_lider_celula: 'Apoio à liderança da própria célula.',
+                    lider_depto: 'Liderança do próprio departamento.',
+                    vice_lider_depto: 'Apoio à liderança do próprio departamento.'
                 };
                 document.getElementById('acessos-chips').innerHTML = Object.keys(rot).map(k =>
                     `<button type="button" class="botao botao-secundario chip-acesso${k === sel ? ' ativo' : ''}" onclick="app.escolherAcesso('${k}')">${rot[k]}</button>`).join('');
                 document.getElementById('acessos-desc').textContent = desc[sel];
                 const trava = ['admin','general','membro'].includes(sel) || !['general','admin'].includes(this.perfil?.tier);
                 const marcadas = ['admin','general'].includes(sel) ? new Set(GRUPOS_ACESSO.flatMap(g => g[1].map(i => i[0]))) : (this.acessosDados[sel] || new Set());
+                if (['lider_depto','vice_lider_depto','vice_lider_celula'].includes(sel)) {
+                    const scope = sel.endsWith('depto') ? 'departamento' : 'célula';
+                    document.getElementById('acessos-lista').innerHTML = '<div class="acessos-grupo"><h4>Escopo: própria '+scope+'</h4><p>Consulta de integrantes, aniversariantes e estatísticas do próprio grupo. Sem acesso a usuários, permissões ou exclusão de membros.</p><p>Configuração individual em homologação; nenhum acesso global concedido.</p></div>';
+                    document.getElementById('btn-salvar-acessos').hidden = true;
+                    return;
+                }
                 if (sel === 'membro') {
                     document.getElementById('acessos-lista').innerHTML = '<div class="acessos-grupo"><h4>Área pessoal</h4><p>Meu perfil, célula, ministérios, agenda, aniversariantes, oração, comunicados e devocionais, conforme vínculo e permissões do sistema.</p><p>As permissões pessoais não são editáveis nesta tela legada.</p></div>';
                     document.getElementById('btn-salvar-acessos').hidden = true;
@@ -2095,7 +2104,7 @@
                 const admin = this.can('nd');
                 const podePedir = admin || this.can('np');
                 const [{ data, error }, ped] = await Promise.all([
-                    db.from('ministerios').select('nome,lider_id,lider:lider_id(nome,situacao,excluido_em)').order('nome'),
+                    db.from('ministerios').select('nome,lider_id,vice_lider_id,lider:lider_id(nome,situacao,excluido_em),vice:vice_lider_id(nome,situacao,excluido_em)').order('nome'),
                     db.from('ministerio_pedidos').select('*').order('pedido_em', { ascending: false }).limit(60)
                 ]);
                 if (error) { this.toast('Erro ao carregar os ministérios.', true); return; }
@@ -2129,13 +2138,13 @@
                     db.from('membros').select('id', { count: 'exact', head: true }).eq('ministerio', x.nome).is('excluido_em', null)));
                 if (this.secaoAtual !== 'ministerios') return;
 
-                this.ministeriosTela = lista.map((x, i) => ({ nome: x.nome, lider_id: x.lider_id, lider: x.lider, total: contagens[i].count ?? 0 }));
+                this.ministeriosTela = lista.map((x, i) => ({ nome: x.nome, lider_id: x.lider_id, lider: x.lider, vice_lider_id: x.vice_lider_id, vice: x.vice, total: contagens[i].count ?? 0 }));
                 msgVazia.textContent = '';
                 tbody.innerHTML = this.ministeriosTela.map((x, i) => `
                     <tr>
                         <td class="col-nome" data-label="Ministério">${esc(x.nome)}</td>
                         <td data-label="Líder">${x.nome === 'Nenhum' ? '—' : esc(x.lider?.nome || 'Sem líder definido')}${x.lider && (x.lider.situacao !== 'Ativo' || x.lider.excluido_em) ? ' (inativo)' : ''}</td>
-                        <td data-label="Membros">${x.total}</td>
+                        <td data-label="Vice-líder">${x.nome === 'Nenhum' ? '—' : esc(x.vice?.nome || 'Sem vice definido')}</td><td data-label="Membros">${x.total}</td>
                         <td data-label="Ações">${x.nome === 'Nenhum'
                             ? '<span style="color:var(--cor-texto-luz);font-size:12px">Padrão, não pode ser alterado</span>'
                             : (!podePedir ? '—' : pendentes.some(p => p.nome_atual === x.nome)
@@ -2161,12 +2170,12 @@
                 this.ajustarModalMinisterio();
                 document.getElementById('modal-ministerio-titulo').textContent = this.ehAdmin() ? 'Editar ministério' : 'Solicitar alteração';
                 document.getElementById('ministerio-nome').value = x.nome;
-                this.preencherLiderMinisterio(x.lider_id);
+                this.preencherLiderMinisterio(x.lider_id, x.vice_lider_id);
                 document.getElementById('btn-apagar-ministerio').hidden = false;
                 document.getElementById('modal-ministerio').classList.add('aberto');
             },
 
-            preencherLiderMinisterio(id) {
+            preencherLiderMinisterio(id, viceId=null) {
                 const select = document.getElementById('ministerio-lider');
                 const active = (this.listaMembros || []).filter(x=>x.situacao==='Ativo');
                 select.innerHTML = '<option value="">Sem líder definido</option>' + active.map(x=>`<option value="${Number(x.id)}">${esc(x.rotulo)}</option>`).join('');
@@ -2174,6 +2183,11 @@
                 select.value = id ? String(id) : '';
                 document.getElementById('ministerio-lider-grupo').hidden = !this.ehAdmin();
                 select.disabled = !this.ehAdmin();
+                const vice = document.getElementById('ministerio-vice');
+                vice.innerHTML = '<option value="">Sem vice-líder definido</option>' + active.map(x=>`<option value="${Number(x.id)}">${esc(x.rotulo)}</option>`).join('');
+                if(viceId && !active.some(x=>Number(x.id)===Number(viceId))) vice.add(new Option('Vice anterior (não ativo)',String(viceId)));
+                vice.value = viceId ? String(viceId) : '';
+                vice.disabled = !this.ehAdmin();
             },
 
             ehAdmin() { return this.can('nd'); },
@@ -2232,7 +2246,9 @@
                 const btn = document.getElementById('btn-salvar-ministerio');
                 btn.disabled = true;
                 const lider = document.getElementById('ministerio-lider').value;
-                const dados = { nome, lider_id: lider ? Number(lider) : null };
+                const vice = document.getElementById('ministerio-vice').value;
+                if(lider && lider===vice){btn.disabled=false;this.toast('Líder e vice-líder devem ser pessoas diferentes.',true);return;}
+                const dados = { nome, lider_id: lider ? Number(lider) : null, vice_lider_id: vice ? Number(vice) : null };
                 const { error } = this.ministerioEditando
                     ? await db.from('ministerios').update(dados).eq('nome', this.ministerioEditando.nome)
                     : await db.from('ministerios').insert(dados);
