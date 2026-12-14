@@ -13,3 +13,10 @@ test('session change discards data',async()=>{await assert.rejects(createIboApi(
 test('birthday month validation',()=>{assert.throws(()=>createIboApi(mock()).memberBirthdays(13),/Mês inválido/);});
 test('TOP payload excludes supplied identity',async()=>{const c=mock();await createIboApi(c,{enabled:true}).addTop({top:'01',date:'2026-01-01',track:'A',city:'BH',country:'Brasil',user_id:'other'});assert.deepEqual(c.calls[0].args,{p_top:'01',p_date:'2026-01-01',p_track:'A',p_city:'BH',p_uf:null,p_country:'Brasil'});});
 test('notification scope remains server side',async()=>{const c=mock();await createIboApi(c,{enabled:true}).readNotification(3);assert.deepEqual(c.calls[0],{name:'ibo_read_notification',args:{p_id:3}});});
+
+test('content filters',async()=>{const c=mock();await createIboApi(c,{enabled:true}).content('church','event');assert.deepEqual(c.calls[0],{name:'ibo_list_content',args:{p_audience:'church',p_kind:'event'}});});
+test('invalid content filter rejected',()=>assert.throws(()=>createIboApi(mock()).content('other','event'),/Filtro inválido/));
+test('register and cancel',async()=>{const c=mock();const api=createIboApi(c,{enabled:true});await api.registerEvent(9);await api.registerEvent(9,true);assert.deepEqual(c.calls.map(x=>x.args),[{p_id:9,p_cancel:false},{p_id:9,p_cancel:true}]);});
+test('admin request does not accept requester override',async()=>{const c=mock();await createIboApi(c,{enabled:true}).requestAdmin({target:'u2',action:'appoint',reason:'teste',requester:'other'});assert.deepEqual(c.calls[0],{name:'ibo_request_admin',args:{p_target:'u2',p_action:'appoint',p_reason:'teste'}});});
+test('admin decision delegates authorization to server',async()=>{const c=mock();await createIboApi(c,{enabled:true}).decideAdmin({id:1,approve:false,reason:'teste'});assert.deepEqual(c.calls[0],{name:'ibo_decide_admin',args:{p_id:1,p_approve:false,p_reason:'teste'}});});
+test('admin endpoint disabled by default',async()=>{const c=mock();await assert.rejects(createIboApi(c).adminRequests(),/habilitado/);assert.equal(c.calls.length,0);});
