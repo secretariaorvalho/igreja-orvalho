@@ -613,7 +613,7 @@
                 </div>
 
                 <!-- Estatísticas -->
-                <div id="estatisticas" class="abas">
+                <div id="estatisticas" class="abas"><section id="estatistica-legendarios" hidden class="stats-section"><h2 style="margin-bottom:12px;color:#ffb773">Legendários</h2><p id="estatistica-legend-status" role="status" class="descricao">Consultando indicadores...</p><div class="stats-grid" id="estatistica-legend-resumo"></div><h3 style="margin-top:24px">Faixa etária</h3><div class="stats-grid" id="estatistica-legend-idade"></div><h3 style="margin-top:24px">Quantidade de TOPs servidos por pessoa</h3><div class="stats-grid" id="estatistica-legend-tops"></div><h3 style="margin-top:24px">Funções servidas</h3><div id="estatistica-legend-funcoes"></div><p class="descricao" style="margin-top:12px">Um TOP pode ter mais de uma função. As participações por função não representam necessariamente pessoas distintas.</p></section><h2 style="margin:24px 0 12px">Membros da igreja</h2>
                     <div class="info-box">
                         Indicadores de membros ativos: <strong style="color: var(--cor-accent);" id="total-membros-estatisticas">0</strong> cadastros na base. Este critério é aplicado em todos os cálculos abaixo.
                     </div>
@@ -1512,6 +1512,7 @@
             },
 
             async renderEstatisticas() {
+                this.renderEstatisticasLegendarios();
                 const { data: s, error } = await db.rpc('estatisticas_ativos');
                 if (error) { this.toast('Erro ao carregar as estatísticas.', true); return; }
 
@@ -1556,6 +1557,26 @@
                     .map((n, i) => ({ n, c: porMin[i].count ?? 0 }))
                     .sort((a, b) => b.c - a.c || a.n.localeCompare(b.n, 'pt-BR'))
                     .map(x => card(esc(x.n), x.c, 'Membros')).join('');
+            },
+
+            async renderEstatisticasLegendarios() {
+                const section=document.getElementById('estatistica-legendarios');
+                const status=document.getElementById('estatistica-legend-status');
+                section.hidden=!['admin','general'].includes(this.perfil?.tier);
+                if(section.hidden)return;
+                const ids=['resumo','idade','tops','funcoes'];
+                ids.forEach(k=>document.getElementById('estatistica-legend-'+k).replaceChildren());
+                status.textContent='Consultando indicadores...';
+                const actor=this.perfil.id;
+                const {data:s,error}=await db.rpc('ibo_legend_statistics');
+                if(this.secaoAtual!=='estatisticas'||this.perfil?.id!==actor||!['admin','general'].includes(this.perfil?.tier)){section.hidden=true;return;}
+                if(error||!s||!Array.isArray(s.age_groups)||!Array.isArray(s.top_groups)||!Array.isArray(s.roles)){status.textContent='Indicadores de Legendários indisponíveis.';return;}
+                const card=(label,value,desc)=>`<div class="stat-card"><div class="stat-label">${esc(label)}</div><div class="stat-number">${esc(value)}</div><div class="stat-desc">${esc(desc)}</div></div>`;
+                document.getElementById('estatistica-legend-resumo').innerHTML=card('Legendários ativos',s.active,'Cadastros aprovados')+card('TOPs servidos',s.served_total,'Participações registradas')+card('Média de TOPs',s.served_average,'Por Legendário ativo')+card('Já serviram',s.served_people,'Pessoas com pelo menos um TOP');
+                document.getElementById('estatistica-legend-idade').innerHTML=s.age_groups.map(x=>card(x.label,x.total,'Legendários')).join('');
+                document.getElementById('estatistica-legend-tops').innerHTML=s.top_groups.map(x=>card(x.label,x.total,'Legendários')).join('');
+                document.getElementById('estatistica-legend-funcoes').innerHTML='<div class="tabela-container"><table><thead><tr><th>Função</th><th>Participações</th><th>Legendários distintos</th></tr></thead><tbody>'+s.roles.map(x=>`<tr><td data-label="Função">${esc(x.label)}</td><td data-label="Participações">${esc(x.participations)}</td><td data-label="Legendários distintos">${esc(x.people)}</td></tr>`).join('')+`<tr><td>Sem função informada</td><td>${esc(s.unclassified)}</td><td>—</td></tr></tbody></table></div>`;
+                status.textContent='Indicadores de cadastros ativos e aprovados.';
             },
 
             async renderLixeira() {
