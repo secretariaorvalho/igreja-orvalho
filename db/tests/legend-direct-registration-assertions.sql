@@ -1,5 +1,6 @@
 -- Synthetic regression test for direct Legendario registration. Never run against live records.
 begin;
+grant usage on schema ibo_next to authenticated;
 insert into auth.users(id) values
  ('95000000-0000-0000-0000-000000000001'),
  ('95000000-0000-0000-0000-000000000002'),
