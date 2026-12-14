@@ -1,0 +1,46 @@
+name: IBO Cloudflare homologation
+on:
+  push:
+    branches: [pwa-cloudflare-staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ibo-cloudflare-homologation
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "298c7ca9cdfa8d5339e89eb6db151813"
+      PROJECT_NAME: ibo-homologacao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs
+      - run: node scripts/build-pages.mjs
+      - name: Ensure dedicated Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          code=$(curl -sS -o /tmp/ibo-project.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url/$PROJECT_NAME")
+          if [ "$code" = 404 ]; then
+            curl --fail-with-body -sS -o /tmp/ibo-project.json -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' -d '{"name":"ibo-homologacao","production_branch":"pwa-cloudflare-staging"}' "$url"
+          elif [ "$code" != 200 ]; then
+            echo "Cloudflare project lookup failed: HTTP $code"
+            exit 1
+          fi
+          jq -e --arg name "$PROJECT_NAME" '.success == true and .result.name == $name and .result.production_branch == "pwa-cloudflare-staging" and .result.source == null' /tmp/ibo-project.json >/dev/null
+          jq -r '.result.subdomain' /tmp/ibo-project.json
+      - name: Publish static build
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=ibo-homologacao --branch=pwa-cloudflare-staging
