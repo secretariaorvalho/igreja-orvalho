@@ -6,3 +6,29 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || request.mode !== "navigate" || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(fetch(request, {cache:"no-store"}).catch(() => new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IBO - Sem conexão</title><body style="font:18px system-ui;padding:24px"><h1>Sem conexão</h1><p>Conecte-se à internet para acessar o sistema com segurança.</p><p>Recarregue a página quando a conexão voltar.</p></body></html>', {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
 });
+
+// Push payloads deliberately contain no private member or prayer data.
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let data={};
+    try { data=event.data?.json() || {}; } catch {}
+    const tag=typeof data.id==="string" && /^[a-zA-Z0-9_-]{1,80}$/.test(data.id) ? "ibo-"+data.id : "ibo-update";
+    const messages={
+      agenda:["Bom dia, família IBO!","Confira a programação de hoje no aplicativo."],
+      reminder:["Falta pouco!","Confira o próximo evento na agenda do IBO."],
+      change:["Agenda atualizada","Confira as alterações na programação do IBO."]
+    };
+    const [title,body]=Object.hasOwn(messages,data.kind)?messages[data.kind]:["IBO","Você tem uma nova atualização no aplicativo."];
+    await self.registration.showNotification(title,{body,tag,icon:"./icons/icon-192.png",data:{destination:"portal.html"}});
+  })());
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url=new URL("portal.html",self.registration.scope).href;
+    const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    const existing=windows.find(c=>c.url===url);
+    if(existing) return existing.focus();
+    return self.clients.openWindow(url);
+  })());
+});
