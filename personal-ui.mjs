@@ -7,7 +7,7 @@ const root=document.querySelector('[data-ibo-personal]');
 const status=root?.querySelector('[role=status]');
 const output=root?.querySelector('[data-output]');
 let generation=0,authorized=false;
-const labels={title:'Título',body:'Conteúdo',starts_at:'Início',ends_at:'Término',location:'Local',full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
+const labels={title:'Título',body:'Conteúdo',starts_at:'Início',ends_at:'Término',location:'Local',full_name:'Nome',member_id:'Cadastro',birth_date:'Nascimento',phone:'Telefone',email:'E-mail',cell_name:'Célula',ministry:'Ministério',lgnd_number:'Nº LGND',top:'TOP',top_date:'Data inicial',top_end_date:'Data final',track:'Track',city:'Cidade',uf:'UF',country:'País',day:'Dia',month:'Mês',direction:'Vínculo',kind:'Tipo',created_at:'Recebida em',read_at:'Lida em'};
 const month=()=>Number(new Intl.DateTimeFormat('en-US',{month:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
 const audience=document.body.classList.contains('legend-page')?'legend':'church';
 const readers={events:()=>api.content(audience,'event'),announcements:()=>api.content(audience,'announcement'),devotionals:()=>api.content(audience,'devotional'),member:()=>api.member(),legend:()=>api.legend(),tops:()=>api.tops(),prayer:()=>api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
@@ -20,7 +20,7 @@ function render(rows){
   for(const [key,label] of Object.entries(labels)){
    if(!(key in row))continue;
    const dt=document.createElement('dt');dt.textContent=label;
-   const dd=document.createElement('dd');dd.textContent=String(row[key]??'—');
+   const dd=document.createElement('dd');dd.textContent=typeof row[key]==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row[key]) ? row[key].split('-').reverse().join('/') : String(row[key]??'—');
    item.append(dt,dd);
   }
   if(row.kind==='event' && (row.registration_open===true||row.registered===true)){
@@ -48,7 +48,7 @@ async function mutate(button,action,key){
 if(root){
  const form=root.querySelector('[data-top-form]');
  if(form){form.querySelectorAll('input,button').forEach(x=>x.disabled=true);
- form.addEventListener('submit',async e=>{e.preventDefault();if(!authorized)return;const data=Object.fromEntries(new FormData(form));await mutate(form.querySelector('button'),()=>api.addTop(data),'tops');form.querySelector('button').disabled=!authorized;});}
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!authorized)return;const feedback=form.querySelector('[data-top-feedback]');const data=Object.fromEntries(new FormData(form));const button=form.querySelector('button');const current=generation;const say=message=>{if(feedback)feedback.textContent=message;else status.textContent=message;};if(!data.date||!data.endDate||data.endDate<data.date){say('Informe um período válido.');return;}button.disabled=true;say('Salvando...');try{const linked=await api.legend();if(current!==generation)return;if(!linked.length)throw Error('Vínculo ausente');const id=await api.addTop(data);if(!id)throw Error('Sem confirmação');if(current!==generation)return;form.reset();say('TOP registrado com sucesso.');await load('tops');}catch{if(current===generation)say('Não foi possível salvar. Confira o vínculo, o período e se o TOP já foi cadastrado.');}finally{if(authorized)button.disabled=false;}});}
 
  root.querySelectorAll('[data-read]').forEach(b=>{b.disabled=true;b.addEventListener('click',()=>load(b.dataset.read));});
  if(!enabled)status.textContent='Serviço indisponível. Recarregue a página.';
