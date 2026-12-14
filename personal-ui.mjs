@@ -7,7 +7,7 @@ const api=createIboApi(client,{enabled});
 const root=document.querySelector('[data-ibo-personal]');
 const status=root?.querySelector('[data-personal-status]');
 const output=root?.querySelector('[data-output]');
-let generation=0,authorized=false,editingTop=null,agendaPeriod=30,agendaRows=[];
+let generation=0,authorized=false,editingTop=null,agendaPeriod=30,agendaRows=[],agendaFrom='',agendaTo='';
 const protectedMain=document.querySelector('main');
 function conceal(){if(protectedMain)protectedMain.style.setProperty('display','none','important');}
 function rejectAccess(){if(!protectedMain)return;conceal();location.replace('./portal.html');}
@@ -48,13 +48,34 @@ function render(rows,key,filtered=false){
  }
 }
 
+const agendaDateFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+function agendaDate(v){const p=Object.fromEntries(agendaDateFmt.formatToParts(new Date(v)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+function agendaTime(v){return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)).replace(':','h');}
+function agendaNode(tag,content,cls){const el=document.createElement(tag);if(content!=null)el.textContent=content;if(cls)el.className=cls;return el;}
 function renderAgenda(){
- const now=new Date(),limit=new Date(now);if(agendaPeriod===365){const day=limit.getDate();limit.setDate(1);limit.setFullYear(limit.getFullYear()+1);const last=new Date(limit.getFullYear(),limit.getMonth()+1,0).getDate();limit.setDate(Math.min(day,last));}else limit.setDate(limit.getDate()+agendaPeriod);limit.setHours(23,59,59,999);
- const rows=agendaRows.filter(r=>Number.isFinite(Date.parse(r.starts_at))&&new Date(r.starts_at)<=limit).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
- render(rows,'events',true);
- const nav=document.createElement('div');nav.className='agenda-period';nav.setAttribute('role','group');nav.setAttribute('aria-label','Período da agenda');nav.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px';
- for(const [days,label] of [[30,'30 dias'],[90,'90 dias'],[365,'Anual']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(days===agendaPeriod));b.style.cssText='flex:1;min-width:75px;border:1px solid #78a4af;border-radius:9px;padding:10px;background:'+(days===agendaPeriod?'#b95119':'#123f50')+';color:white';b.onclick=()=>{if(!authorized)return;agendaPeriod=days;renderAgenda();};nav.append(b);}
- output.prepend(nav);const info=document.createElement('p');info.textContent=rows.length?rows.length+' evento(s) no período.':'Nenhum evento neste período.';nav.after(info);
+ const today=agendaDate(new Date()),limit=new Date(today+'T12:00:00Z');
+ if(agendaPeriod===365){const day=limit.getUTCDate();limit.setUTCDate(1);limit.setUTCFullYear(limit.getUTCFullYear()+1);const last=new Date(Date.UTC(limit.getUTCFullYear(),limit.getUTCMonth()+1,0)).getUTCDate();limit.setUTCDate(Math.min(day,last));}else limit.setUTCDate(limit.getUTCDate()+(agendaPeriod||30));
+ const last=limit.toISOString().slice(0,10);
+ const from=agendaPeriod===0?agendaFrom||today:today,to=agendaPeriod===0?agendaTo||last:last;
+ const rows=agendaRows.filter(r=>Number.isFinite(Date.parse(r.starts_at))&&agendaDate(r.starts_at)>=from&&agendaDate(r.starts_at)<=to).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
+ output.replaceChildren();
+ const nav=agendaNode('div',null,'agenda-period');nav.setAttribute('role','group');nav.setAttribute('aria-label','Período da agenda');
+ for(const [days,label] of [[30,'30 dias'],[90,'90 dias'],[365,'Anual'],[0,'Personalizado']]){const b=agendaNode('button',label);b.type='button';b.setAttribute('aria-pressed',String(days===agendaPeriod));b.onclick=()=>{if(!authorized)return;agendaPeriod=days;renderAgenda();};nav.append(b);}
+ output.append(nav);
+ if(agendaPeriod===0){const form=agendaNode('form',null,'agenda-custom');for(const [name,label,value] of [['from','De',from],['to','Até',to]]){const l=agendaNode('label',label),i=document.createElement('input');i.type='date';i.name=name;i.value=value;i.min=today;i.required=true;l.append(i);form.append(l);}const b=agendaNode('button','Aplicar');b.type='submit';form.append(b);form.onsubmit=e=>{e.preventDefault();if(!authorized)return;const a=form.elements.from.value,z=form.elements.to.value;if(a>z){form.elements.to.setCustomValidity('A data final deve ser posterior à inicial.');form.elements.to.reportValidity();return;}agendaFrom=a;agendaTo=z;renderAgenda();};form.oninput=()=>form.elements.to.setCustomValidity('');output.append(form);}
+ const info=agendaNode('p',rows.length?rows.length+(rows.length===1?' evento no período':' eventos no período'):'Nenhum evento neste período.','agenda-count');output.append(info);
+ let previous='',group;
+ for(const row of rows){
+ const d=new Date(row.starts_at),key=agendaDate(d).slice(0,7);
+ if(key!==previous){previous=key;group=agendaNode('section',null,'agenda-month');const label=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',month:'long',year:'numeric'}).format(d);group.append(agendaNode('h3',label,'agenda-month-heading'));output.append(group);}
+ const card=agendaNode('article',null,'agenda-event'),badge=agendaNode('div',null,'agenda-date');
+ badge.append(agendaNode('span',new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'short'}).format(d).replace('.','').toUpperCase()),agendaNode('strong',agendaDate(d).slice(-2)));
+ const detail=agendaNode('div',null,'agenda-detail');detail.append(agendaNode('h4',row.title||'Evento'),agendaNode('p',agendaTime(row.starts_at)+(row.ends_at&&Number.isFinite(Date.parse(row.ends_at))?' às '+agendaTime(row.ends_at):''),'agenda-time'));
+ if(row.location?.trim())detail.append(agendaNode('p',row.location,'agenda-location'));
+ if(row.body?.trim())detail.append(agendaNode('p',row.body,'agenda-description'));
+ if(row.registration_open===true||row.registered===true){const b=agendaNode('button',row.registered?'Cancelar inscrição':'Inscrever-me');b.type='button';b.onclick=()=>mutate(b,()=>api.registerEvent(row.id,row.registered===true),'events');detail.append(b);}
+ card.append(badge,detail);group.append(card);
+ }
 }
 function renderPrayer(rows){
  const intro=document.createElement('p');intro.textContent='Uma igreja que cuida e ora uns pelos outros.';output.append(intro);
