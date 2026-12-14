@@ -50,7 +50,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/design-delegated-access-admin.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/delegated-access-admin-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/api-role-assertions.sql
-          psql -v ON_ERROR_STOP=1 -f db/tests/activation-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-direct-admin-decision.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/direct-admin-assertions.sql
 
@@ -87,4 +86,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/design-legend-independent-review.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/legend-independent-review-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-legend-statistics.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/activation-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/activation-legend-features-assertions.sql
