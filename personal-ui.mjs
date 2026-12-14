@@ -47,6 +47,17 @@ function render(rows,key,filtered=false){
  if(key==='prayer'){renderPrayer(rows);return;}
  if(key==='devotionals'){renderDevotionals(rows);return;}
  if(key==='legend'){for(const row of rows)renderLegendProfile(row);return;}
+ if(key==='member'&&rows.length===1){
+  const edit=document.createElement('button');edit.type='button';edit.className='action';edit.textContent='Editar meu perfil';output.append(edit);
+  edit.onclick=async()=>{if(!authorized)return;const g=generation;edit.disabled=true;try{
+   const {data,error}=await client.rpc('ibo_member_edit_snapshot');if(g!==generation||!authorized)return;if(error||!data?.updated_at)throw Error();
+   const form=document.createElement('form');form.className='member-card';const fields=[['telefone','Telefone / WhatsApp',20],['estado_civil','Estado civil',80],['endereco','Rua / endereço',200],['endereco_numero','Número',20],['endereco_bairro','Bairro',120],['endereco_cidade','Cidade',120],['endereco_uf','Estado',30],['endereco_pais','País',120]];
+   for(const [name,label,max] of fields){const l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.name=name;i.maxLength=max;i.value=data[name]??'';if(name==='telefone')i.type='tel';l.append(i);form.append(l);}
+   const save=document.createElement('button');save.type='submit';save.className='action';save.textContent='Salvar alterações';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>{form.remove();edit.disabled=false;};const msg=document.createElement('p');msg.setAttribute('role','status');form.append(save,cancel,msg);edit.after(form);
+   form.onsubmit=async e=>{e.preventDefault();if(!authorized||g!==generation)return;save.disabled=true;msg.textContent='Salvando...';try{const fields=Object.fromEntries(new FormData(form));const result=await client.rpc('ibo_member_edit_save',{p_version:data.updated_at,p_fields:fields});if(g!==generation||!authorized)return;if(result.error||result.data!==true)throw Error();await load('member');status.textContent='Perfil atualizado com sucesso.';}catch{if(g===generation)msg.textContent='Não foi possível salvar. Confira os dados ou reabra o perfil para atualizar.';}finally{save.disabled=false;}};
+  }catch{if(g===generation){status.textContent='Não foi possível abrir a edição do perfil.';edit.disabled=false;}}};
+ }
+
  for(const row of rows){
   const item=document.createElement('dl');
   for(const [key,label] of Object.entries(labels)){
