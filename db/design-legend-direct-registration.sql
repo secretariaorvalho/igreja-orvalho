@@ -1,12 +1,12 @@
 begin;
 -- Direct registration does not create credentials or grant access to an account.
-create function ibo_next.legend_register_manage(p_group bigint) returns boolean language sql stable security definer set search_path='' as $fn$
+create or replace function ibo_next.legend_register_manage(p_group bigint) returns boolean language sql stable security definer set search_path='' as $fn$
 select ibo_next.actor_tier() is not null and (ibo_next.actor_tier() in ('admin','general') or exists(select 1 from ibo_next.legend_managers g where g.user_id=auth.uid() and g.group_id=p_group) or exists(select 1 from public.ministerios d join ibo_next.member_links ml on ml.member_id=d.lider_id join public.membros m on m.id=ml.member_id join ibo_next.legend_groups g on g.id=p_group where ml.user_id=auth.uid() and m.situacao='Ativo' and m.excluido_em is null and lower(btrim(d.nome))='legendários' and lower(btrim(g.name))='legendários ibo'))
 $fn$;
-create function ibo_next.legend_direct_list() returns table(id bigint,group_id bigint,full_name text,lgnd_number text,top text,top_date date,top_end_date date,track text,city text,uf text,country text,birth_date date,linked boolean) language sql stable security definer set search_path='' as $fn$
+create or replace function ibo_next.legend_direct_list() returns table(id bigint,group_id bigint,full_name text,lgnd_number text,top text,top_date date,top_end_date date,track text,city text,uf text,country text,birth_date date,linked boolean) language sql stable security definer set search_path='' as $fn$
 select l.id,l.group_id,l.full_name,l.lgnd_number,l.top,l.top_date,l.top_end_date,l.track,l.city,l.uf,l.country,l.birth_date,l.user_id is not null from ibo_next.legend_members l where l.active and ibo_next.legend_register_manage(l.group_id) order by l.full_name,l.id
 $fn$;
-create function ibo_next.legend_direct_save(p_id bigint,p jsonb) returns bigint language plpgsql security definer set search_path='' as $fn$
+create or replace function ibo_next.legend_direct_save(p_id bigint,p jsonb) returns bigint language plpgsql security definer set search_path='' as $fn$
 declare g bigint;v bigint;d date;e date;b date;n text;old ibo_next.legend_members%rowtype;
 begin
  if auth.uid() is null or p is null or jsonb_typeof(p)<>'object' then raise exception 'Acesso negado';end if;
@@ -24,10 +24,10 @@ begin
  end if;
  insert into ibo_next.audit(actor,action,subject) values(auth.uid(),case when p_id is null then 'legend.direct.create' else 'legend.direct.edit' end,v::text);return v;
 end $fn$;
-create function public.ibo_legend_direct_list() returns table(id bigint,group_id bigint,full_name text,lgnd_number text,top text,top_date date,top_end_date date,track text,city text,uf text,country text,birth_date date,linked boolean) language sql stable security invoker set search_path='' as $fn$ select * from ibo_next.legend_direct_list() $fn$;
-create function public.ibo_legend_direct_save(p_id bigint,p jsonb) returns bigint language sql security invoker set search_path='' as $fn$ select ibo_next.legend_direct_save(p_id,p) $fn$;
-create function ibo_next.legend_direct_access() returns boolean language sql stable security definer set search_path='' as $fn$ select exists(select 1 from ibo_next.legend_groups g where ibo_next.legend_register_manage(g.id)) $fn$;
-create function public.ibo_legend_direct_access() returns boolean language sql stable security invoker set search_path='' as $fn$ select ibo_next.legend_direct_access() $fn$;
+create or replace function public.ibo_legend_direct_list() returns table(id bigint,group_id bigint,full_name text,lgnd_number text,top text,top_date date,top_end_date date,track text,city text,uf text,country text,birth_date date,linked boolean) language sql stable security invoker set search_path='' as $fn$ select * from ibo_next.legend_direct_list() $fn$;
+create or replace function public.ibo_legend_direct_save(p_id bigint,p jsonb) returns bigint language sql security invoker set search_path='' as $fn$ select ibo_next.legend_direct_save(p_id,p) $fn$;
+create or replace function ibo_next.legend_direct_access() returns boolean language sql stable security definer set search_path='' as $fn$ select exists(select 1 from ibo_next.legend_groups g where ibo_next.legend_register_manage(g.id)) $fn$;
+create or replace function public.ibo_legend_direct_access() returns boolean language sql stable security invoker set search_path='' as $fn$ select ibo_next.legend_direct_access() $fn$;
 revoke all on function ibo_next.legend_register_manage(bigint),ibo_next.legend_direct_list(),ibo_next.legend_direct_save(bigint,jsonb),ibo_next.legend_direct_access(),public.ibo_legend_direct_list(),public.ibo_legend_direct_save(bigint,jsonb),public.ibo_legend_direct_access() from public,anon,authenticated;
 grant execute on function ibo_next.legend_direct_list(),ibo_next.legend_direct_save(bigint,jsonb),ibo_next.legend_direct_access(),public.ibo_legend_direct_list(),public.ibo_legend_direct_save(bigint,jsonb),public.ibo_legend_direct_access() to authenticated;
 commit;
