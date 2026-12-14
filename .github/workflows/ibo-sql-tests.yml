@@ -49,3 +49,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/legacy-permissions-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/api-role-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/activation-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-direct-admin-decision.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/direct-admin-assertions.sql
