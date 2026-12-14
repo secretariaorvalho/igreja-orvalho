@@ -45,3 +45,35 @@ export function reconcile(previous, links, next){
  }
  validate(next,result);return {links:result,waiting};
 }
+
+/** Restore the prior graph from its published edges, retaining surviving same-gender cycles.
+ * Removed people need no personal data; walk through them to reconnect surviving neighbors.
+ */
+export function reconcilePublished(links,next){
+ const ids=new Map(next.map(p=>[p.id,p.gender]));
+ const edges=new Map(), incoming=new Set();
+ for(const {from,to} of links){
+  if(typeof from!=="string"||typeof to!=="string"||from===to||edges.has(from)||incoming.has(to))throw Error("Rede publicada inválida");
+  edges.set(from,to);incoming.add(to);
+ }
+ for(const id of edges.keys())if(!incoming.has(id))throw Error("Rede publicada incompleta");
+ const result=[],waiting=[];
+ for(const gender of ["Masculino","Feminino"]){
+  const current=next.filter(p=>p.gender===gender).map(p=>p.id),allowed=new Set(current);
+  if(current.length<2){waiting.push(...current);continue;}
+  const group=[];
+  for(const from of current){
+   let to=edges.get(from),steps=0;
+   while(to&&!allowed.has(to)&&steps++<edges.size)to=edges.get(to);
+   if(to&&to!==from&&allowed.has(to))group.push({from,to});
+  }
+  const covered=new Set(group.map(e=>e.from)),pending=current.filter(id=>!covered.has(id));
+  if(!group.length)current.forEach((from,i)=>group.push({from,to:current[(i+1)%current.length]}));
+  else if(pending.length){
+   const edge=group[0],oldTo=edge.to;edge.to=pending[0];
+   pending.forEach((from,i)=>group.push({from,to:pending[i+1]??oldTo}));
+  }
+  result.push(...group);
+ }
+ validate(next,result);return {links:result,waiting};
+}
