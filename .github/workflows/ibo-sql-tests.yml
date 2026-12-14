@@ -54,3 +54,6 @@ jobs:
 
           psql -v ON_ERROR_STOP=1 -f db/design-legend-profile-requests.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/legend-profile-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-served-top-period.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-legend-approval.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/legend-approval-assertions.sql
