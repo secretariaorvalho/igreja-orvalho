@@ -9,6 +9,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
 create table public.celulas(id bigint primary key,nome text);
 create table public.membros(id bigint primary key,nome text,data_nascimento date,telefone text,email text,celula_id bigint,ministerio text,situacao text,excluido_em timestamptz,genero text);
+create table public.ministerios(nome text not null,criado_em timestamptz not null default now(),lider_id bigint,vice_lider_id bigint);
 create table public.permissoes_acesso(papel text,permissao text);
 insert into public.permissoes_acesso values('secretaria','mv');
 
