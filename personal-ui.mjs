@@ -19,6 +19,7 @@ function render(rows,key){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
  if(key==='tops'){renderTopList(sortServedTops(rows));return;}
+ if(key==='legend'){for(const row of rows)renderLegendProfile(row);return;}
  for(const row of rows){
   const item=document.createElement('dl');
   for(const [key,label] of Object.entries(labels)){
@@ -40,12 +41,22 @@ function render(rows,key){
  }
 }
 
+function renderLegendProfile(row){
+ const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;};
+ const card=make('article',null,'legend-profile-card'),head=make('div',null,'legend-profile-head'),avatar=make('span',String(row.full_name||'LG').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'legend-profile-avatar'),identity=make('div',null,'legend-profile-identity');
+ identity.append(make('h3',row.full_name||'Legendário'));
+ if(row.profile_status==='Aguardando aprovação')identity.append(make('p','Aguardando aprovação','legend-profile-pending'));
+ const ids=make('p',null,'legend-profile-ids');ids.append(make('span','Nº LGND: '+(row.lgnd_number??'—')),make('span','TOP: '+(row.top??'—')));identity.append(ids);head.append(avatar,identity);card.append(head);
+ const detail=make('div',null,'legend-profile-details');const fmt=v=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):v;
+ for(const [key,label] of [['top_date','Data inicial'],['track','Track'],['city','Cidade'],['uf','UF'],['country','País'],['birth_date','Nascimento']]){if(!(key in row))continue;const field=make('div',null,'legend-profile-field');field.append(make('small',label),make('strong',String(fmt(row[key])??'—')));detail.append(field);}card.append(detail);output.append(card);
+}
+
 function renderTopList(rows){
  const count=document.createElement('p');count.className='top-history-count';count.textContent=rows.length+' '+(rows.length===1?'TOP servido':'TOPs servidos');output.append(count);
  const list=document.createElement('div');list.className='top-history-list';output.append(list);
  const nav=document.createElement('div');nav.className='top-history-pagination';output.append(nav);
- const size=10;let page=0;const pages=Math.max(1,Math.ceil(rows.length/size));
- function draw(){list.replaceChildren();nav.replaceChildren();for(const row of rows.slice(page*size,(page+1)*size))renderTop(row,list);if(pages===1)return;const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');prev.type=next.type='button';prev.textContent='Anterior';next.textContent='Próxima';label.textContent='Página '+(page+1)+' de '+pages;prev.disabled=page===0;next.disabled=page===pages-1;prev.onclick=()=>{if(page>0){page--;draw();}};next.onclick=()=>{if(page<pages-1){page++;draw();}};nav.append(prev,label,next);}
+ const size=10;let visible=0;
+ function draw(){const next=Math.min(visible+size,rows.length);for(const row of rows.slice(visible,next))renderTop(row,list);visible=next;nav.replaceChildren();if(visible>=rows.length)return;const more=document.createElement('button'),label=document.createElement('span');more.type='button';more.textContent='Mostrar mais';label.textContent=visible+' de '+rows.length+' TOPs';more.onclick=draw;nav.append(label,more);}
  draw();
 }
 function renderTop(row,list){
