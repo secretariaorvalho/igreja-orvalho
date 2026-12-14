@@ -16,8 +16,8 @@ export function createIboApi(client,{enabled=false}={}){
  return Object.freeze({
   member:()=>call('ibo_my_member'),
   legend:()=>call('ibo_my_legend'),
-  tops:()=>call('ibo_my_served_tops'),
-  addTop:({top,date,track,city,uf=null,country})=>call('ibo_add_served_top',{p_top:top,p_date:date,p_track:track,p_city:city,p_uf:uf,p_country:country}),
+  tops:()=>call('ibo_my_served_top_periods'),
+  addTop:({top,date,endDate,track,city,uf=null,country})=>call('ibo_add_served_top_period',{p_top:top,p_date:date,p_end_date:endDate,p_track:track,p_city:city,p_uf:uf,p_country:country}),
   prayer:()=>call('ibo_my_prayer'),
   memberBirthdays:n=>call('ibo_member_birthdays',{p_month:month(n)}),
   legendBirthdays:n=>call('ibo_legend_birthdays',{p_month:month(n)}),
