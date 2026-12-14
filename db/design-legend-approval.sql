@@ -19,3 +19,34 @@ create function public.ibo_legend_create_group(p_name text) returns bigint langu
 create function public.ibo_legend_approve(p_user uuid,p_group bigint,p_version timestamptz) returns bigint language sql security invoker set search_path='' as $$ select ibo_next.legend_approve(p_user,p_group,p_version) $$;
 revoke all on function ibo_next.legend_pending(),ibo_next.legend_groups_admin(),ibo_next.legend_create_group(text),ibo_next.legend_approve(uuid,bigint,timestamptz),public.ibo_legend_pending(),public.ibo_legend_groups_admin(),public.ibo_legend_create_group(text),public.ibo_legend_approve(uuid,bigint,timestamptz) from public,anon,authenticated;
 grant execute on function ibo_next.legend_pending(),ibo_next.legend_groups_admin(),ibo_next.legend_create_group(text),ibo_next.legend_approve(uuid,bigint,timestamptz),public.ibo_legend_pending(),public.ibo_legend_groups_admin(),public.ibo_legend_create_group(text),public.ibo_legend_approve(uuid,bigint,timestamptz) to authenticated;
+
+-- Direct registrations are linked to the account request instead of being rejected as duplicates.
+create or replace function ibo_next.legend_approve(p_user uuid,p_group bigint,p_version timestamptz)
+returns bigint language plpgsql security definer set search_path='' as $$
+declare r ibo_next.legend_profile_requests%rowtype; v bigint; v_user_group bigint; v_direct_id bigint; v_direct_group bigint; v_direct_count integer;
+begin
+ if auth.uid() is null or coalesce(ibo_next.actor_tier(),'') not in ('general','admin') or (p_user=auth.uid() and ibo_next.actor_tier()<>'general') then raise exception 'Acesso negado'; end if;
+ perform pg_advisory_xact_lock(829015);
+ select * into r from ibo_next.legend_profile_requests where user_id=p_user for update;
+ if not found or r.updated_at is distinct from p_version then raise exception 'Cadastro alterado ou inexistente'; end if;
+ if not exists(select 1 from ibo_next.accounts where user_id=p_user and not blocked) then raise exception 'Conta indisponível'; end if;
+ select group_id into v_user_group from ibo_next.legend_members where user_id=p_user for update;
+ select count(*) into v_direct_count from ibo_next.legend_members where lower(btrim(lgnd_number))=lower(btrim(r.lgnd_number)) and user_id is null;
+ if v_direct_count>1 then raise exception 'Mais de um cadastro sem conta corresponde a este LGND; revisar manualmente'; end if;
+ select id,group_id into v_direct_id,v_direct_group from ibo_next.legend_members where lower(btrim(lgnd_number))=lower(btrim(r.lgnd_number)) and user_id is null for update;
+ if p_group is null then p_group:=coalesce(v_user_group,v_direct_group,(select min(id) from ibo_next.legend_groups where lower(btrim(name))='legendários ibo')); end if;
+ if p_group is null or not exists(select 1 from ibo_next.legend_groups where id=p_group) then raise exception 'Grupo inválido'; end if;
+ if v_direct_id is not null and v_direct_group<>p_group then raise exception 'O cadastro direto pertence a outro grupo; selecione o grupo correspondente'; end if;
+ if v_user_group is not null and v_user_group<>p_group then raise exception 'Grupo divergente'; end if;
+ if exists(select 1 from ibo_next.legend_members where lower(btrim(lgnd_number))=lower(btrim(r.lgnd_number)) and id is distinct from v_direct_id and user_id is distinct from p_user) then raise exception 'LGND já vinculado'; end if;
+ if v_direct_id is not null then
+  if v_user_group is not null then raise exception 'A conta já possui outro cadastro de Legendário'; end if;
+  update ibo_next.legend_members set user_id=p_user,full_name=coalesce(nullif(btrim(r.full_name),''),full_name),top=coalesce(nullif(btrim(r.top),''),top),top_date=coalesce(r.top_date,top_date),top_end_date=coalesce(r.top_end_date,top_end_date),track=coalesce(nullif(btrim(r.track),''),track),city=coalesce(nullif(btrim(r.city),''),city),uf=coalesce(nullif(btrim(r.uf),''),uf),country=coalesce(nullif(btrim(r.country),''),country),birth_date=coalesce(r.birth_date,birth_date),marital_status=coalesce(nullif(btrim(r.marital_status),''),marital_status),phone=coalesce(nullif(btrim(r.phone),''),phone),postal_code=coalesce(nullif(btrim(r.postal_code),''),postal_code),street=coalesce(nullif(btrim(r.street),''),street),house_number=coalesce(nullif(btrim(r.house_number),''),house_number),address_complement=coalesce(nullif(btrim(r.address_complement),''),address_complement),neighborhood=coalesce(nullif(btrim(r.neighborhood),''),neighborhood),residential_city=coalesce(nullif(btrim(r.residential_city),''),residential_city),residential_uf=coalesce(nullif(btrim(r.residential_uf),''),residential_uf),active=true where id=v_direct_id and user_id is null returning id into v;
+  if v is null then raise exception 'Cadastro direto já foi vinculado por outra operação'; end if;
+ else
+  insert into ibo_next.legend_members(user_id,group_id,full_name,lgnd_number,top,top_date,top_end_date,track,city,uf,country,birth_date,marital_status,phone,postal_code,street,house_number,address_complement,neighborhood,residential_city,residential_uf,active) values(p_user,p_group,r.full_name,r.lgnd_number,r.top,r.top_date,r.top_end_date,r.track,r.city,r.uf,r.country,r.birth_date,r.marital_status,r.phone,r.postal_code,r.street,r.house_number,r.address_complement,r.neighborhood,r.residential_city,r.residential_uf,true) on conflict(user_id) do update set full_name=excluded.full_name,lgnd_number=excluded.lgnd_number,top=excluded.top,top_date=excluded.top_date,top_end_date=excluded.top_end_date,track=excluded.track,city=excluded.city,uf=excluded.uf,country=excluded.country,birth_date=excluded.birth_date,marital_status=coalesce(excluded.marital_status,ibo_next.legend_members.marital_status),phone=coalesce(excluded.phone,ibo_next.legend_members.phone),postal_code=coalesce(excluded.postal_code,ibo_next.legend_members.postal_code),street=coalesce(excluded.street,ibo_next.legend_members.street),house_number=coalesce(excluded.house_number,ibo_next.legend_members.house_number),address_complement=coalesce(excluded.address_complement,ibo_next.legend_members.address_complement),neighborhood=coalesce(excluded.neighborhood,ibo_next.legend_members.neighborhood),residential_city=coalesce(excluded.residential_city,ibo_next.legend_members.residential_city),residential_uf=coalesce(excluded.residential_uf,ibo_next.legend_members.residential_uf),active=true returning id into v;
+ end if;
+ delete from ibo_next.legend_profile_requests where user_id=p_user;
+ insert into ibo_next.audit(actor,action,subject) values(auth.uid(),case when v_direct_id is not null then 'legend.profile.link_direct' when p_user=auth.uid() then 'legend.profile.self_approve' else 'legend.profile.approve' end,v::text);
+ return v;
+end $$;
