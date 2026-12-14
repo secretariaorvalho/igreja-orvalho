@@ -1,8 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {can,defaults} from "../access-model.mjs";
+import {can,defaults,canManageAccount} from "../access-model.mjs";
 const base={authenticated:true,blocked:false,roles:["membro"],verifiedMember:true};
-test("seven initial profiles",()=>assert.equal(Object.keys(defaults).length,7));
+test("eight initial profiles",()=>assert.equal(Object.keys(defaults).length,8));
 test("member gets own prayer view, not management",()=>{assert.equal(can(base,"prayer.mine"),true);assert.equal(can(base,"prayer.manage"),false)});
 test("individual delegation",()=>assert.equal(can({...base,overrides:{"prayer.manage":"allow"}},"prayer.manage"),true));
 test("individual denial",()=>assert.equal(can({...base,overrides:{"prayer.mine":"deny"}},"prayer.mine"),false));
@@ -17,3 +17,12 @@ test("verified admin manages areas",()=>assert.equal(can({...base,verifiedAdmin:
 test("unverified admin label denied",()=>assert.equal(can({...base,roles:["administrador"]},"access.manage"),false));
 test("custom wildcard cannot escalate",()=>assert.equal(can({...base,roles:["custom"]},"prayer.manage",{custom:["*"]}),false));
 test("unknown permissions denied",()=>assert.equal(can({...base,verifiedAdmin:true},"unknown"),false));
+
+const admin={...base,id:"a",verifiedAdmin:true},general={...base,id:"g",verifiedGeneralAdmin:true};
+test("admin cannot manage general or other admin",()=>{for(const tier of ["admin","general"])for(const action of ["edit","block","unblock","revoke","delete","assignTier"])assert.equal(canManageAccount(admin,{id:"b",tier},action,{proposedTier:"common",activeGeneralCount:2}),false)});
+test("admin can manage common but not promote",()=>{assert.equal(canManageAccount(admin,{id:"b",tier:"common"},"block"),true);assert.equal(canManageAccount(admin,{id:"b",tier:"common"},"assignTier",{proposedTier:"admin"}),false)});
+test("general can appoint administrator",()=>assert.equal(canManageAccount(general,{id:"b",tier:"common"},"assignTier",{proposedTier:"admin"}),true));
+test("last general protected",()=>{for(const action of ["block","revoke","delete","assignTier"])assert.equal(canManageAccount(general,{id:"b",tier:"general"},action,{activeGeneralCount:1,proposedTier:"common"}),false)});
+test("self mutation denied",()=>assert.equal(canManageAccount(general,{id:"g",tier:"general"},"edit"),false));
+test("privileged action cannot be delegated",()=>assert.equal(can({...base,overrides:{"access.privileged":"allow"}},"access.privileged"),false));
+test("general alone has privileged action",()=>{assert.equal(can(admin,"access.privileged"),false);assert.equal(can(general,"access.privileged"),true)});
