@@ -420,7 +420,7 @@
         .usuario-card .usuario-editar:focus-visible,.usuario-card .usuario-excluir:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
         .usuarios-toolbar input[type=search]{appearance:none;background:var(--cor-card);border:1px solid var(--cor-borda);border-radius:8px;color:inherit;}
 
- .central-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.central-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #528597;border-radius:12px;min-width:0}.central-card strong{font-size:1.5rem;color:#ffb773}.central-card a,.central-card button{margin:0;white-space:normal;text-align:center}@media(max-width:360px){.central-cards{grid-template-columns:1fr}}
+ #central-resumo{padding:16px 20px;margin-bottom:14px}.central-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.central-header h2{margin:0;font-size:1.15rem;flex:1}.central-header p{margin:0;color:var(--cor-texto-luz);font-size:.85rem}.central-refresh{width:36px;height:36px;display:grid;place-items:center;border:1px solid #528597;border-radius:8px;color:#8bd2df;background:transparent;cursor:pointer}.central-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.central-card{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 12px;border:1px solid #386071;border-radius:9px;background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;min-width:0;min-height:66px}.central-card:hover,.central-card:focus-visible{background:rgba(130,203,217,.09);border-color:#82cbd9;outline-offset:2px}.central-card .central-icon,.central-arrow{color:#82cbd9;display:grid;place-items:center}.central-card strong{font-size:1.25rem;line-height:1;color:#9ebbc5;font-variant-numeric:tabular-nums}.central-card[data-pending="true"] strong{color:#ffb773}.central-card .central-label{font-size:.86rem;line-height:1.3;overflow-wrap:anywhere}.central-card .central-detail{display:block;font-size:.74rem;color:#82cbd9;margin-top:3px}.central-card .central-end{display:flex;align-items:center;gap:8px}@media(max-width:768px){#central-resumo{padding:12px}.central-cards{grid-template-columns:1fr;gap:6px}.central-card{min-height:49px;padding:8px 10px}.central-card .central-detail{display:none}.central-header h2{font-size:1rem}.central-header p{font-size:.78rem}}
 </style>
 <link rel="stylesheet" href="./gestao-theme.css">
 <link rel="stylesheet" href="./area-switch.css">
@@ -525,7 +525,7 @@
             <div class="area-conteudo" id="area-conteudo">
                 <!-- Painel -->
                 <div id="painel" class="abas ativa">
-<section id="central-resumo" class="secao-lista" hidden><h2>Solicitações pendentes</h2><p id="central-total" role="status"></p><div id="central-cards" class="central-cards"></div><button class="botao botao-secundario" onclick="app.renderSolicitacoes()">Atualizar solicitações</button></section>
+<section id="central-resumo" class="secao-lista" hidden><div class="central-header"><h2>Solicitações pendentes</h2><p id="central-total" role="status"></p><button type="button" class="central-refresh" aria-label="Atualizar solicitações" title="Atualizar solicitações" onclick="app.renderSolicitacoes()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 9a7 7 0 0 1 12-4l3 7M19 15a7 7 0 0 1-12 4l-3-7"/></svg></button></div><div id="central-cards" class="central-cards"></div></section>
                     <div class="aviso-aprovacao" id="aviso-pedidos-min" hidden>
                         <span id="aviso-pedidos-min-texto"></span>
                         <button class="botao botao-pequeno botao-primario" onclick="app.mudarSecao('ministerios')">Ver pedidos</button>
@@ -1445,14 +1445,18 @@
                     const r=results[i].status==='fulfilled'?results[i].value:null;
                     const n=r&&!r.error?(Array.isArray(r.data)?r.data.length:r.count):null;
                     if(!Number.isInteger(n))incomplete=true;else sum+=n;
-                    const card=document.createElement('article');card.className='central-card';
+                    const card=document.createElement(typeof j[2]==='string'?'a':'button');card.className='central-card';card.dataset.pending=String(n>0);
+                    if(typeof j[2]==='string')card.href=j[2];else{card.type='button';card.onclick=j[2];}
+                    const symbols={'Novos usuários':'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6','Vínculos de membros':'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2','Legendários':'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z','Cadastros de membros':'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12h8M8 16h8','Alterações de ministérios':'M3 21h18M5 21V9l7-6 7 6v12M9 21v-7h6v7'};
+                    function glyph(path,cls){const wrap=document.createElement('span');wrap.className=cls;wrap.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const [k,v] of Object.entries({width:'20',height:'20',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(k,v);const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',path);svg.append(p);wrap.append(svg);return wrap;}
                     const number=document.createElement('strong');number.textContent=Number.isInteger(n)?String(n):'—';
-                    const label=document.createElement('span');label.textContent=j[0];
-                    const action=document.createElement(typeof j[2]==='string'?'a':'button');action.className='botao botao-secundario botao-pequeno';action.textContent='Analisar';
-                    if(typeof j[2]==='string')action.href=j[2];else{action.type='button';action.onclick=j[2];}
-                    card.append(number,label,action);cards.append(card);
+                    const label=document.createElement('span');label.className='central-label';label.textContent=j[0];
+                    const detail=document.createElement('span');detail.className='central-detail';detail.textContent='Analisar';label.append(detail);
+                    const end=document.createElement('span');end.className='central-end';end.append(number,glyph('m9 18 6-6-6-6','central-arrow'));
+                    card.setAttribute('aria-label',j[0]+': '+(Number.isInteger(n)?n+' pendentes':'contagem indisponível')+'. Analisar');
+                    card.append(glyph(symbols[j[0]]||'M5 12h14','central-icon'),label,end);cards.append(card);
                 });
-                total.textContent=(incomplete?'Pelo menos ':'')+sum+' pendência(s) nas filas'+(incomplete?' · Algumas filas indisponíveis.':'')+'.';
+                total.textContent=(incomplete?'Pelo menos ':'')+sum+(sum===1?' pendência':' pendências')+(incomplete?' · Algumas filas indisponíveis.':'')+'.';
             },
             async renderPainel() {
                 this.renderSolicitacoes();
