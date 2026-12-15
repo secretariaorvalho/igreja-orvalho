@@ -105,7 +105,8 @@
         </div>
 
         <form id="form" onsubmit="enviar(event)" novalidate>
-            <div class="form-grupo"><label for="membro-preexistente">Você já é membro da IBO? *</label><select id="membro-preexistente" required><option value="" selected disabled>Selecione</option><option value="sim">Sim, já sou membro</option><option value="nao">Não, desejo me tornar membro</option></select></div>
+            <div class="form-grupo" id="grupo-preexistente"><label for="membro-preexistente">Você já é membro da IBO? *</label><select id="membro-preexistente" required><option value="" selected disabled>Selecione</option><option value="sim">Sim, já sou membro</option><option value="nao">Não, desejo me tornar membro</option></select></div>
+            <div class="form-grupo" id="grupo-igreja-origem" style="display:none"><label for="igreja-origem">Igreja de origem *</label><input type="text" id="igreja-origem" maxlength="120" placeholder="Igreja onde você congregava"></div>
             <div class="form-grupo">
                 <label for="nome">Nome completo *</label>
                 <input type="text" id="nome" maxlength="120" autocomplete="name" required>
@@ -214,6 +215,19 @@
         // Versão do termo de consentimento exibido nesta página.
         // Se o texto do termo mudar, altere esta versão (ex.: '2027-01-v2').
         const TERMO_VERSAO = '2026-11-v1-membro';
+        const PARAMS_URL = new URLSearchParams(location.search);
+        const TIPO_URL = PARAMS_URL.get('tipo');
+        const COM_LEGENDARIO = PARAMS_URL.get('leg') === '1';
+        function ajustarOrigem() {
+            const nao = document.getElementById('membro-preexistente').value === 'nao';
+            document.getElementById('grupo-igreja-origem').style.display = nao ? '' : 'none';
+        }
+        document.getElementById('membro-preexistente').addEventListener('change', ajustarOrigem);
+        if (TIPO_URL === 'ja' || TIPO_URL === 'desejo') {
+            document.getElementById('membro-preexistente').value = TIPO_URL === 'ja' ? 'sim' : 'nao';
+            document.getElementById('grupo-preexistente').style.display = 'none';
+        }
+        ajustarOrigem();
 
         // Lista de ministérios cadastrados no painel (sempre atualizada)
         async function carregarMinisterios() {
@@ -284,6 +298,7 @@
                 return;
             }
             const val = id => document.getElementById(id).value.trim();
+            if (document.getElementById('membro-preexistente').value === 'nao' && val('igreja-origem').length < 2) { erro.textContent = 'Informe a sua igreja de origem.'; document.getElementById('igreja-origem').focus(); return; }
             const cep = val('cep').replace(/\D/g, '');
             if (!/^\d{8}$/.test(cep)) { erro.textContent = 'Informe um CEP com 8 números.'; document.getElementById('cep').focus(); return; }
             const endereco = [val('logradouro'), val('numero'), val('complemento'), val('bairro'), val('cidade') + '/' + val('uf'), 'CEP ' + cep.slice(0,5) + '-' + cep.slice(5)].filter(Boolean).join(', ');
@@ -310,6 +325,7 @@
             const { error } = await db.from('membros').insert({
                 nome,
                 membro_preexistente: document.getElementById('membro-preexistente').value === 'sim',
+                igreja_origem: document.getElementById('membro-preexistente').value === 'nao' ? val('igreja-origem') : null,
                 telefone: document.getElementById('telefone').value.trim() || null,
                 data_nascimento: document.getElementById('nascimento').value || null,
                 genero: document.getElementById('genero').value,
@@ -339,6 +355,7 @@
             marcarEnvio();
             // Keep the continuation in this tab only, never in a URL or persistent storage.
             try { sessionStorage.setItem('ibo-member-continuation',JSON.stringify({name:nome,birth:val('nascimento'),phone:val('telefone'),email,expires:Date.now()+30*60*1000})); } catch {}
+            if (COM_LEGENDARIO) { location.href = './cadastro-legendario.html?via=cadastro'; return; }
             mostrarSucesso();
         }
 
