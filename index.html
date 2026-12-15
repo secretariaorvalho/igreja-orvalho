@@ -741,13 +741,22 @@
                             <input type="search" id="busca-usuarios" aria-label="Buscar usuário por nome ou e-mail" placeholder="Buscar nome" oninput="app.filtrarUsuarios()">
                             <select id="filtro-funcao-usuarios" class="select-filtro" aria-label="Filtrar por função" onchange="app.filtrarUsuarios()">
                                 <option value="">Função: todas</option>
-                                <option value="administrativos">Administrativos</option>
-                                <option value="general">Administrador geral</option>
-                                <option value="admin">Administrador</option>
+                                <option value="administrador_geral">Administrador Geral</option>
+                                <option value="administrador">Administrador</option>
                                 <option value="secretaria">Secretaria</option>
                                 <option value="jornada">Jornada</option>
-                                <option value="lider">Líder</option>
-                                <option value="pendente">Membro — sem acesso administrativo</option>
+                                <option value="lider_depto">Líder de Departamento</option>
+                                <option value="vice_lider_depto">Vice-líder de Departamento</option>
+                                <option value="lider_celula">Líder de Célula</option>
+                                <option value="vice_lider_celula">Vice-líder de Célula</option>
+                                <option value="membro">Membro</option>
+                            </select>
+                            <select id="filtro-situacao-usuarios" class="select-filtro" aria-label="Filtrar por situação cadastral" onchange="app.filtrarUsuarios()">
+                                <option value="">Situação: todas</option>
+                                <option value="incomplete">Cadastro incompleto</option>
+                                <option value="pending">Aguardando aprovação</option>
+                                <option value="approved">Aprovado</option>
+                                <option value="blocked">Bloqueado</option>
                             </select>
                         </div>
                         <p class="descricao" id="total-usuarios" aria-live="polite"></p>
@@ -1104,6 +1113,8 @@
             ['Ministérios', [['nv', 'Ver'], ['np', 'Pedir alteração (com aprovação)'], ['nd', 'Alterar direto e aprovar pedidos']]],
             ['Outros', [['ev', 'Estatísticas'], ['lx', 'Lixeira (ver e restaurar)']]]
         ];
+        const FUNCOES_USUARIO = { administrador_geral: 'Administrador Geral', administrador: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider_depto: 'Líder de Departamento', vice_lider_depto: 'Vice-líder de Departamento', lider_celula: 'Líder de Célula', vice_lider_celula: 'Vice-líder de Célula', membro: 'Membro' };
+        const SITUACOES_USUARIO = { incomplete: 'Cadastro incompleto', pending: 'Aguardando aprovação', approved: 'Aprovado', blocked: 'Bloqueado' };
         const ROTULOS_PAPEL = { admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder de Célula', pendente: 'Membro' };
 
         // Escapa texto antes de inserir em HTML (os dados do formulário público não são confiáveis)
@@ -1690,78 +1701,94 @@
             async renderUsuarios() {
                 const token = this.tokenUsuarios = (this.tokenUsuarios || 0) + 1;
                 const ator = this.perfil?.id;
-                this.usuariosCarregados = [];
-                this.filtrarUsuarios();
-                const todos = [];
-                for (let inicio = 0; ; inicio += 500) {
-                    const { data, error } = await db.from('perfis').select('user_id,email,papel,nome,celula_id').order('user_id').range(inicio,inicio+499);
-                    if (token !== this.tokenUsuarios || this.perfil?.id !== ator) return;
-                    if (error || !data) { this.toast('Erro ao carregar os usuários.', true); return; }
-                    todos.push(...data);
-                    if (data.length < 500) break;
-                }
-                this.usuariosCarregados = todos;
+                const [lista, escopos] = await Promise.all([db.rpc('ibo_list_users'), db.rpc('ibo_list_scopes')]);
+                if (token !== this.tokenUsuarios || this.perfil?.id !== ator) return;
+                if (lista.error || !Array.isArray(lista.data)) { this.toast('Erro ao carregar os usuários.', true); return; }
+                const assinatura = JSON.stringify([lista.data, escopos.data]);
+                if (assinatura === this.assinaturaUsuarios && document.querySelector('#tabela-usuarios .usuario-card')) return;
+                this.assinaturaUsuarios = assinatura;
+                this.usuariosCarregados = lista.data;
+                this.escoposUsuarios = escopos.error || !escopos.data ? { cells: [], departments: [] } : escopos.data;
                 this.filtrarUsuarios();
             },
 
             filtrarUsuarios() {
-                const normalizar = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+                const normalizar = v => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
                 const busca = normalizar(document.getElementById('busca-usuarios').value);
                 const filtro = document.getElementById('filtro-funcao-usuarios').value;
-                const funcao = u => u.user_id === this.perfil?.id && this.perfil?.tier === 'general' ? 'general' : u.papel;
+                const situacao = document.getElementById('filtro-situacao-usuarios').value;
                 const todos = this.usuariosCarregados || [];
-                const data = todos.filter(u => {
-                    const papel = funcao(u);
-                    return (!busca || normalizar(u.nome).includes(busca) || normalizar(u.email).includes(busca)) &&
-                        (!filtro || (filtro === 'administrativos' ? papel !== 'pendente' : filtro === papel));
-                }).sort((a,b) => String(a.nome || a.email || '').localeCompare(String(b.nome || b.email || ''),'pt-BR',{sensitivity:'base'}));
+                const data = todos.filter(u =>
+                    (!busca || normalizar(u.nome).includes(busca) || normalizar(u.email).includes(busca)) &&
+                    (!filtro || u.function?.function === filtro) &&
+                    (!situacao || u.registration === situacao)
+                ).sort((a,b) => String(a.nome || a.email || '').localeCompare(String(b.nome || b.email || ''),'pt-BR',{sensitivity:'base'}));
                 document.getElementById('total-usuarios').textContent = data.length + ' de ' + todos.length + ' usuários';
                 const tbody = document.getElementById('tabela-usuarios');
                 const msgVazia = document.getElementById('mensagem-vazia-usuarios');
-
                 if (data.length === 0) {
                     tbody.innerHTML = '';
                     msgVazia.textContent = 'Nenhum usuário encontrado.';
                     return;
                 }
                 msgVazia.textContent = '';
-                tbody.innerHTML = data.map(u => {
-                    const euMesmo = u.user_id === this.perfil.id;
-                    const id = esc(u.user_id);
-                    const papel = funcao(u);
-                    const titulo = papel === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[u.papel] || u.papel;
-                    return `
-                    <article class="usuario-card">
-                        <div class="usuario-resumo">
-                            <div class="usuario-identidade">
-                                <strong>${esc(u.nome || u.email || 'Sem nome')}${euMesmo ? ' <small>(você)</small>' : ''}</strong>
-                                <span class="usuario-funcao">${esc(titulo)}</span>${u.papel === 'pendente' ? '<span class="descricao">Sem acesso administrativo · situação cadastral a consultar</span>' : ''}
-                                ${u.nome && u.nome.trim().toLowerCase() !== String(u.email || '').trim().toLowerCase() ? `<span class="usuario-email">${esc(u.email)}</span>` : ''}
-                            </div>
-                            <button type="button" class="usuario-editar" aria-label="Editar ${esc(u.nome || u.email)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
-                            </button>
-                            ${!euMesmo && this.perfil.tier === 'general' ? `<button type="button" class="usuario-excluir" aria-label="Excluir ${esc(u.nome || u.email)}" onclick="app.excluirAcessoUsuario('${id}',this)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>` : ''}
-                        </div>
-                        <div id="editar-${id}" class="usuario-form" hidden>
-                            <label for="nome-${id}">Nome</label>
-                            <input type="text" class="select-filtro" id="nome-${id}" value="${esc(u.nome)}" maxlength="120" placeholder="Sem nome">
-                            <label for="papel-${id}">Função</label>
-                            <select class="select-filtro" id="papel-${id}" ${euMesmo || u.papel === 'admin' ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${id}')">
-                                ${Object.keys(ROTULOS_PAPEL).filter(p=>p!=='admin'||u.papel==='admin').map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${papel === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
-                            </select>
-                            ${!euMesmo && u.papel !== 'admin' ? `<div class="descricao" style="margin:8px 0"><strong>Outras funções</strong><p>Membro e lideranças dependem de vínculo cadastral aprovado.</p><a class="botao botao-secundario botao-pequeno" href="./member-link-management.html">Membro — conferir vínculo</a><button type="button" class="botao botao-secundario botao-pequeno" onclick="app.mudarSecao('celulas')">Líder / vice-líder de célula</button><button type="button" class="botao botao-secundario botao-pequeno" onclick="app.mudarSecao('ministerios')">Líder / vice-líder de departamento</button></div>` : ''}
-                            <select class="select-filtro" id="cel-${id}" aria-label="Célula" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
-                                <option value="">Escolha a célula</option>
-                                ${(this.listaCelulas || []).map(c => `<option value="${Number(c.id)}"${Number(u.celula_id) === Number(c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}
-                            </select>
-                            <div class="usuario-acoes">
-                                <button type="button" class="botao botao-secundario botao-pequeno" onclick="app.filtrarUsuarios()">Cancelar</button>
-                                <button type="button" class="botao botao-primario botao-pequeno" onclick="app.salvarUsuario('${id}', ${euMesmo || u.papel === 'admin'})">Salvar</button>
-                            </div>
-                        </div>
-                    </article>`;
+                tbody.innerHTML = data.map(u => this.cartaoUsuario(u)).join('');
+            },
+
+            cartaoUsuario(u) {
+                const euMesmo = !!u.is_self;
+                const id = esc(u.user_id);
+                const f = u.function || { function: 'membro' };
+                const titulo = FUNCOES_USUARIO[f.function] || 'Membro';
+                const escopo = f.scope_name ? ` · ${esc(f.scope_name)}` : '';
+                const permitidas = Array.isArray(u.assignable) ? u.assignable : [];
+                const editavel = permitidas.length > 0;
+                const opcoes = Object.keys(FUNCOES_USUARIO).map(c => {
+                    const atual = c === f.function;
+                    const liberada = permitidas.includes(c);
+                    return `<option value="${c}"${atual ? ' selected' : ''}${liberada || atual ? '' : ' disabled'}>${FUNCOES_USUARIO[c]}</option>`;
                 }).join('');
+                const nomeVisivel = u.nome || u.email || 'Sem nome';
+                return `
+                <article class="usuario-card" data-user="${id}">
+                    <div class="usuario-resumo">
+                        <div class="usuario-identidade">
+                            <strong>${esc(nomeVisivel)}${euMesmo ? ' <small>(você)</small>' : ''}</strong>
+                            <span class="usuario-funcao">${esc(titulo)}${escopo}</span>
+                            <span class="descricao usuario-situacao" data-situacao="${esc(u.registration)}">${esc(SITUACOES_USUARIO[u.registration] || '')}</span>
+                            ${u.nome && String(u.nome).trim().toLowerCase() !== String(u.email || '').trim().toLowerCase() ? `<span class="usuario-email">${esc(u.email)}</span>` : ''}
+                        </div>
+                        <button type="button" class="usuario-editar" aria-label="Editar ${esc(nomeVisivel)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
+                        </button>
+                        ${!euMesmo && this.perfil.tier === 'general' && u.tier !== 'general' && !u.blocked ? `<button type="button" class="usuario-excluir" aria-label="Bloquear acesso de ${esc(nomeVisivel)}" title="Bloquear acesso" onclick="app.excluirAcessoUsuario('${id}',this)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>` : ''}
+                    </div>
+                    <div id="editar-${id}" class="usuario-form" hidden>
+                        <label for="nome-${id}">Nome</label>
+                        <input type="text" class="select-filtro" id="nome-${id}" value="${esc(u.nome)}" maxlength="120" placeholder="Sem nome" ${u.can_rename ? '' : 'disabled'}>
+                        <label>E-mail</label>
+                        <div class="usuario-email-leitura">${esc(u.email)}</div>
+                        <label>Situação do cadastro</label>
+                        <div class="descricao">${esc(SITUACOES_USUARIO[u.registration] || '')}${u.registration === 'incomplete' ? ' (a conta existe, mas o cadastro ainda não foi enviado)' : ''}</div>
+                        <label for="papel-${id}">Função</label>
+                        <select class="select-filtro" id="papel-${id}" ${editavel ? '' : 'disabled'} onchange="app.alternarEscopoUsuario('${id}')">${opcoes}</select>
+                        ${editavel ? '<p class="descricao">As funções em cinza não podem ser atribuídas por você.</p>' : ''}
+                        <div id="escopo-grupo-${id}" hidden>
+                            <label for="escopo-${id}" id="escopo-rotulo-${id}">Célula</label>
+                            <select class="select-filtro" id="escopo-${id}"></select>
+                            ${u.member_linked ? '' : '<p class="descricao">Para liderar, o usuário precisa estar vinculado a um membro ativo.</p>'}
+                        </div>
+                        <div id="just-grupo-${id}" hidden>
+                            <label for="just-${id}">Justificativa (obrigatória para administradores)</label>
+                            <input type="text" class="select-filtro" id="just-${id}" maxlength="1000" placeholder="Motivo da mudança">
+                        </div>
+                        <div class="usuario-acoes">
+                            ${u.can_delete ? `<button type="button" class="botao botao-secundario botao-pequeno" onclick="app.excluirContaUsuario('${id}',this)">Excluir conta definitivamente</button>` : ''}
+                            <button type="button" class="botao botao-secundario botao-pequeno" onclick="app.filtrarUsuarios()">Cancelar</button>
+                            <button type="button" class="botao botao-primario botao-pequeno" onclick="app.salvarUsuario('${id}',this)">Salvar</button>
+                        </div>
+                    </div>
+                </article>`;
             },
 
             editarUsuario(id, botao) {
@@ -1770,7 +1797,7 @@
                 const abrir = painel.hidden;
                 painel.hidden = !abrir;
                 botao.setAttribute('aria-expanded', String(abrir));
-                if (abrir) painel.querySelector('input')?.focus();
+                if (abrir) { this.alternarEscopoUsuario(id, true); painel.querySelector('input:not([disabled])')?.focus(); }
             },
 
             // ---------- Acessos (administrador) ----------
@@ -1841,9 +1868,91 @@
                 this.toast('Acessos salvos. Valem na próxima vez que a pessoa abrir o painel.');
             },
 
-            alternarCelulaUsuario(userId) {
-                const lider = document.getElementById(`papel-${userId}`).value === 'lider';
-                document.getElementById(`cel-${userId}`).hidden = !lider;
+            alternarEscopoUsuario(userId, inicial) {
+                const u = (this.usuariosCarregados || []).find(x => x.user_id === userId);
+                const sel = document.getElementById(`papel-${userId}`);
+                if (!u || !sel) return;
+                const f = sel.value;
+                const celula = f === 'lider_celula' || f === 'vice_lider_celula';
+                const depto = f === 'lider_depto' || f === 'vice_lider_depto';
+                const grupo = document.getElementById(`escopo-grupo-${userId}`);
+                const seletor = document.getElementById(`escopo-${userId}`);
+                grupo.hidden = !(celula || depto);
+                document.getElementById(`just-grupo-${userId}`).hidden = !(f === 'administrador' || u.function?.function === 'administrador') || f === u.function?.function;
+                if (!(celula || depto)) { seletor.innerHTML = ''; return; }
+                const lista = celula ? (this.escoposUsuarios?.cells || []) : (this.escoposUsuarios?.departments || []);
+                const papelTitular = f.startsWith('vice') ? 'vice' : 'lider';
+                document.getElementById(`escopo-rotulo-${userId}`).textContent = celula ? 'Célula' : 'Departamento';
+                const atual = u.function?.scope_type === (celula ? 'cell' : 'dept') && u.function?.function === f ? String(u.function.scope_id) : '';
+                seletor.innerHTML = `<option value="">${celula ? 'Escolha a célula' : 'Escolha o departamento'}</option>` + lista.map(e => {
+                    const titular = e[papelTitular];
+                    return `<option value="${esc(e.id)}"${String(e.id) === atual ? ' selected' : ''}>${esc(e.nome)}${titular ? ' (atual: ' + esc(titular) + ')' : ''}</option>`;
+                }).join('');
+            },
+
+            async salvarUsuario(userId, botao) {
+                const u = (this.usuariosCarregados || []).find(x => x.user_id === userId);
+                if (!u || botao.disabled) return;
+                const ator = this.perfil?.id;
+                const nome = document.getElementById(`nome-${userId}`).value.trim();
+                const funcao = document.getElementById(`papel-${userId}`).value;
+                const escopo = document.getElementById(`escopo-${userId}`).value;
+                const just = document.getElementById(`just-${userId}`).value.trim();
+                const atual = u.function || { function: 'membro' };
+                const exigeEscopo = ['lider_celula','vice_lider_celula','lider_depto','vice_lider_depto'].includes(funcao);
+                if (nome.length > 120) { this.toast('O nome pode ter no máximo 120 caracteres.', true); return; }
+                if (u.can_rename && nome && nome !== (u.nome || '') && nome.length < 2) { this.toast('Informe um nome com pelo menos 2 caracteres.', true); return; }
+                if (exigeEscopo && !escopo) { this.toast(funcao.endsWith('celula') ? 'Escolha a célula.' : 'Escolha o departamento.', true); return; }
+                const mudouFuncao = funcao !== atual.function || (exigeEscopo && escopo !== String(atual.scope_id || ''));
+                const envolveAdmin = funcao === 'administrador' || atual.function === 'administrador';
+                if (mudouFuncao && envolveAdmin && funcao !== atual.function && !just) { this.toast('Informe a justificativa da mudança de administrador.', true); return; }
+                botao.disabled = true;
+                const mensagemSegura = m => /^(Vincule|Selecione|Justificativa|Acesso negado|Nome inválido|Alvo inválido)/.test(m || '') ? m : 'Não foi possível salvar o usuário. Verifique as permissões e tente novamente.';
+                try {
+                    if (u.can_rename && nome && nome !== (u.nome || '')) {
+                        const r = await db.rpc('ibo_set_user_name', { p_target: userId, p_name: nome });
+                        if (r.error) throw new Error(mensagemSegura(r.error.message));
+                        if (userId === ator) this.perfil.nome = nome;
+                    }
+                    if (mudouFuncao) {
+                        let substituir = false;
+                        for (let tentativa = 0; tentativa < 2; tentativa++) {
+                            const r = await db.rpc('ibo_set_user_function', { p_target: userId, p_function: funcao, p_scope: exigeEscopo ? escopo : null, p_replace: substituir, p_reason: just || null });
+                            if (!r.error) break;
+                            const m = String(r.error.message || '');
+                            if (m.startsWith('OCUPADO:') && !substituir) {
+                                const titular = m.slice(8).trim();
+                                if (!confirm(`${titular} já ocupa essa posição. Substituir? ${titular} voltará a ser Membro.`)) { botao.disabled = false; return; }
+                                substituir = true;
+                                continue;
+                            }
+                            throw new Error(mensagemSegura(m));
+                        }
+                    }
+                    this.toast('Usuário atualizado.');
+                    await this.renderUsuarios();
+                } catch (e) {
+                    this.toast(e.message || 'Não foi possível salvar o usuário.', true);
+                    if (botao.isConnected) botao.disabled = false;
+                }
+            },
+
+            async excluirContaUsuario(userId, botao) {
+                const u = (this.usuariosCarregados || []).find(x => x.user_id === userId);
+                if (!u || !u.can_delete || botao.disabled) return;
+                if (!confirm(`Excluir DEFINITIVAMENTE a conta de ${u.nome || u.email}? Esta ação não pode ser desfeita e libera o e-mail para um novo cadastro.`)) return;
+                botao.disabled = true;
+                const ator = this.perfil?.id;
+                const r = await db.rpc('ibo_delete_user_account', { p_target: userId });
+                if (this.perfil?.id !== ator) return;
+                if (r.error || r.data !== true) {
+                    const m = String(r.error?.message || '');
+                    this.toast(/^(Conta|Revogue|Acesso negado)/.test(m) ? m : 'Não foi possível excluir a conta.', true);
+                    if (botao.isConnected) botao.disabled = false;
+                    return;
+                }
+                this.toast('Conta excluída.');
+                await this.renderUsuarios();
             },
 
             // ---------- Ações de usuários e lixeira ----------
@@ -1862,27 +1971,6 @@
                     if(this.perfil?.id===ator){this.toast('Acesso excluído.');await this.renderUsuarios();}
                 } catch {if(this.perfil?.id===ator)this.toast('Não foi possível excluir o acesso. Verifique as permissões e solicitações pendentes.',true);}
                 finally{if(botao.isConnected)botao.disabled=false;}
-            },
-
-            async salvarUsuario(userId, euMesmo) {
-                const nome = document.getElementById(`nome-${userId}`).value.trim();
-                if (nome.length > 120) { this.toast('O nome pode ter no máximo 120 caracteres.', true); return; }
-                const dados = { nome: nome || null };
-                if (!euMesmo) {
-                    dados.papel = document.getElementById(`papel-${userId}`).value;
-                    const cel = document.getElementById(`cel-${userId}`).value;
-                    if (dados.papel === 'lider' && !cel) { this.toast('Escolha a célula do líder.', true); return; }
-                    dados.celula_id = dados.papel === 'lider' ? Number(cel) : null;
-                }
-                const { error } = await db.from('perfis').update(dados).eq('user_id', userId);
-                if (error) { this.toast('Não foi possível salvar o usuário.', true); return; }
-                if (userId === this.perfil.id) {
-                    this.perfil.nome = dados.nome;
-                    document.getElementById('menu-rodape').textContent =
-                        `${dados.nome ? dados.nome + ' · ' : ''}${this.perfil.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[this.perfil.papel]}`;
-                }
-                this.toast('Usuário atualizado.');
-                this.renderUsuarios();
             },
 
             abrirNovoUsuario() {
