@@ -707,6 +707,20 @@
                         <h2>Usuários</h2>
                         <p class="descricao">Crie a conta da pessoa aqui, com uma senha provisória, e passe o e-mail e a senha para ela. Depois ela pode trocar a senha em "Esqueci minha senha".</p>
                         <div style="margin-bottom:16px"><button class="botao botao-primario" onclick="app.abrirNovoUsuario()">+ Novo usuário</button></div>
+                        <div class="busca-filtros" style="margin-bottom:12px">
+                            <input type="search" id="busca-usuarios" aria-label="Buscar usuário por nome ou e-mail" placeholder="Buscar por nome ou e-mail" oninput="app.filtrarUsuarios()">
+                            <select id="filtro-funcao-usuarios" class="select-filtro" aria-label="Filtrar por função" onchange="app.filtrarUsuarios()">
+                                <option value="">Todas as funções</option>
+                                <option value="administrativos">Administrativos</option>
+                                <option value="general">Administrador geral</option>
+                                <option value="admin">Administrador</option>
+                                <option value="secretaria">Secretaria</option>
+                                <option value="jornada">Jornada</option>
+                                <option value="lider">Líder</option>
+                                <option value="pendente">Sem acesso administrativo</option>
+                            </select>
+                        </div>
+                        <p class="descricao" id="total-usuarios" aria-live="polite"></p>
                         <div class="tabela-container">
                             <table>
                                 <thead>
@@ -1615,9 +1629,34 @@
             },
 
             async renderUsuarios() {
-                const { data, error } = await db.from('perfis').select('user_id,email,papel,nome,celula_id').order('email');
-                if (error) { this.toast('Erro ao carregar os usuários.', true); return; }
+                const token = this.tokenUsuarios = (this.tokenUsuarios || 0) + 1;
+                const ator = this.perfil?.id;
+                this.usuariosCarregados = [];
+                this.filtrarUsuarios();
+                const todos = [];
+                for (let inicio = 0; ; inicio += 500) {
+                    const { data, error } = await db.from('perfis').select('user_id,email,papel,nome,celula_id').order('user_id').range(inicio,inicio+499);
+                    if (token !== this.tokenUsuarios || this.perfil?.id !== ator) return;
+                    if (error || !data) { this.toast('Erro ao carregar os usuários.', true); return; }
+                    todos.push(...data);
+                    if (data.length < 500) break;
+                }
+                this.usuariosCarregados = todos;
+                this.filtrarUsuarios();
+            },
 
+            filtrarUsuarios() {
+                const normalizar = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+                const busca = normalizar(document.getElementById('busca-usuarios').value);
+                const filtro = document.getElementById('filtro-funcao-usuarios').value;
+                const funcao = u => u.user_id === this.perfil?.id && this.perfil?.tier === 'general' ? 'general' : u.papel;
+                const todos = this.usuariosCarregados || [];
+                const data = todos.filter(u => {
+                    const papel = funcao(u);
+                    return (!busca || normalizar(u.nome).includes(busca) || normalizar(u.email).includes(busca)) &&
+                        (!filtro || (filtro === 'administrativos' ? papel !== 'pendente' : filtro === papel));
+                }).sort((a,b) => String(a.nome || a.email || '').localeCompare(String(b.nome || b.email || ''),'pt-BR',{sensitivity:'base'}));
+                document.getElementById('total-usuarios').textContent = data.length + ' de ' + todos.length + ' usuários';
                 const tbody = document.getElementById('tabela-usuarios');
                 const msgVazia = document.getElementById('mensagem-vazia-usuarios');
 
