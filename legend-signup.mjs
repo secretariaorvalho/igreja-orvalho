@@ -132,7 +132,37 @@ function fill(record) {
   } finally {
     populating = false;
   }
+
+  toggleReligion();
 }
+
+function toggleReligion() {
+  const r = request.elements.religion?.value || '';
+  const other = r === 'Outros';
+  const church = r !== '' && r !== 'Ateu';
+  const show = (id, on) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = on ? '' : 'none';
+  };
+  show('rel-other', other);
+  show('rel-church', church);
+  request.elements.religion_other.required = other;
+  for (const n of ['church_community', 'leader_name', 'leader_phone']) {
+    request.elements[n].required = church;
+  }
+}
+
+request.addEventListener('change', e => {
+  if (e.target?.name === 'religion') toggleReligion();
+});
+
+request.addEventListener('input', e => {
+  if (e.target?.name === 'leader_phone') {
+    e.target.value = mobileMask(e.target.value);
+  }
+});
+
+request.addEventListener('reset', () => setTimeout(toggleReligion, 0));
 
 async function user() {
   const result = await client.auth.getUser();
