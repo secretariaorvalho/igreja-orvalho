@@ -216,7 +216,7 @@ async function setupPushControl(){
 }
 let welcomeName='';
 function welcomeTitle(){return protectedMain?.querySelector('#member-result-title,#legend-result-title');}
-function setWelcomeName(){const h=welcomeTitle();if(h&&h.closest('.personal-welcome'))h.textContent=welcomeName?'Bem-vindo, '+welcomeName+'!':audience==='legend'?'Bem-vindo, Legendário':'Bem-vindo à IBO';}
+function setWelcomeName(){const h=welcomeTitle();if(h&&h.closest('.personal-welcome'))h.textContent=welcomeName?(audience==='legend'?'Legendário '+welcomeName+'!':'Bem-vindo, '+welcomeName+'!'):audience==='legend'?'Bem-vindo, Legendário':'Bem-vindo à IBO';}
 function notificationBadge(count){const bell=protectedMain?.querySelector('.member-bell');if(!bell)return;bell.style.position='relative';let badge=bell.querySelector('.ibo-unread-count');if(!badge){badge=document.createElement('span');badge.className='ibo-unread-count';badge.style.cssText='position:absolute;top:-5px;right:-5px;background:#ff902e;color:#181818;border-radius:999px;min-width:18px;height:18px;padding:0 3px;display:grid;place-items:center;font-size:11px;font-weight:700';bell.append(badge);}badge.textContent=count>99?'99+':String(count);badge.style.display=count>0?'grid':'none';bell.setAttribute('aria-label',count>0?'Notificações e comunicados: '+count+' não lidas':'Notificações e comunicados');}
 async function refreshPersonalHeader(current){
  const [profile,notes,access,legacy]=await Promise.allSettled([audience==='legend'?api.legend():api.member(),api.notifications(),client.rpc('ibo_my_access_tier'),client.auth.getUser().then(({data})=>data?.user?.id?client.from('perfis').select('papel').eq('user_id',data.user.id).maybeSingle():null)]);

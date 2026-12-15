@@ -1571,7 +1571,7 @@
                 msgVazia.textContent = '';
                 tbody.innerHTML = data.map(m => `
                     <tr style="cursor:pointer" onclick="if(!event.target.closest('button,a,input,select'))app.abrirMembro(${Number(m.id)})">
-                        <td class="col-nome" data-label="Nome"><button type="button" class="nome-clicavel" style="background:none;border:0;font:inherit;text-align:left;padding:8px 0" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">${esc(m.nome)}</button><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="botao botao-secundario botao-pequeno" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">Ver cadastro</button>${m.situacao === "Aguardando aprovação" && this.can("ma") ? `<button type="button" class="botao botao-primario botao-pequeno" onclick="event.stopPropagation();app.aprovarPorId(${Number(m.id)},this)">Aprovar cadastro</button>` : ""}</div></td>
+                        <td class="col-nome" data-label="Nome"><button type="button" class="nome-clicavel" style="background:none;border:0;font:inherit;text-align:left;padding:8px 0" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">${esc(m.nome)}</button><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="botao botao-secundario botao-pequeno" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">Ver cadastro</button>${m.situacao === "Aguardando aprovação" && this.can("ma") ? `<button type="button" class="botao botao-primario botao-pequeno" onclick="event.stopPropagation();app.aprovarPorId(${Number(m.id)},this)">Aprovar cadastro</button>` : ""}${m.situacao === "Aguardando aprovação" && this.can("ma") ? `<button type="button" class="botao botao-secundario botao-pequeno" onclick="event.stopPropagation();app.rejeitarPorId(${Number(m.id)},this)">Rejeitar</button>` : ""}${m.situacao === "Aguardando aprovação" && this.can("md") ? `<button type="button" class="botao botao-perigo botao-pequeno" onclick="event.stopPropagation();app.excluirPorId(${Number(m.id)},this)">Excluir</button>` : ""}</div></td>
                         <td data-label="Telefone">${esc(m.telefone) || '—'}</td>
                         <td data-label="Nascimento">${formatarData(m.data_nascimento)}</td>
                         <td data-label="Ministério">${esc(m.ministerio)}</td>
@@ -1697,7 +1697,7 @@
             },
 
             async renderLixeira() {
-                const { data, error } = await db.from('membros').select('id,nome,situacao,excluido_em')
+                const { data, error } = await db.from('membros').select('id,nome,situacao,excluido_em,observacoes')
                     .not('excluido_em', 'is', null).order('excluido_em', { ascending: false }).limit(200);
                 if (error) { this.toast('Erro ao carregar a lixeira.', true); return; }
 
@@ -1714,7 +1714,7 @@
                 tbody.innerHTML = data.map(m => `
                     <tr>
                         <td class="col-nome" data-label="Nome">${esc(m.nome)}</td>
-                        <td data-label="Situação">${this.situacaoHtml(m.situacao)}</td>
+                        <td data-label="Situação">${this.situacaoHtml(m.situacao)}${/^\[Rejeitado/.test(m.observacoes || '') ? `<div style="margin-top:6px;font-size:13px">${esc(String(m.observacoes).split('\n')[0])}</div>` : ''}</td>
                         <td data-label="Excluído em">${formatarDataHora(m.excluido_em)}</td>
                         <td data-label="Ações">
                             <button class="botao botao-secundario botao-pequeno" onclick="app.restaurar(${Number(m.id)})">Restaurar</button>
@@ -2178,6 +2178,51 @@
             async aprovarCadastro() {
                 if (!this.membroEditando) return;
                 await this.aprovarPorId(this.membroEditando.id, document.getElementById('btn-aprovar'));
+            },
+
+            async rejeitarPorId(id, botao) {
+                if (!this.can('ma') || this.aprovandoMembro) return;
+                const ator = this.perfil?.id;
+                const motivo = (window.prompt('Motivo da rejeição (mínimo 3 caracteres). Ele ficará registrado na Lixeira:') || '').trim();
+                if (!motivo) return;
+                if (motivo.length < 3 || motivo.length > 300) { this.toast('O motivo deve ter entre 3 e 300 caracteres.', true); return; }
+                this.aprovandoMembro = true;
+                if (botao) botao.disabled = true;
+                try {
+                    const {data:m,error:leitura} = await db.from('membros').select('id,nome,situacao,observacoes').eq('id',id).is('excluido_em',null).maybeSingle();
+                    if (leitura || !m || m.situacao !== 'Aguardando aprovação') throw Error('indisponivel');
+                    const sessao = await db.auth.getUser();
+                    if (sessao.error || sessao.data?.user?.id !== ator) throw Error('sessao');
+                    const nota = '[Rejeitado em ' + new Date().toLocaleDateString('pt-BR') + '] ' + motivo;
+                    const obs = (nota + (m.observacoes ? '\n' + m.observacoes : '')).slice(0, 2000);
+                    const {data,error} = await db.from('membros').update({excluido_em:new Date().toISOString(),observacoes:obs}).eq('id',id).eq('situacao','Aguardando aprovação').is('excluido_em',null).select('id').maybeSingle();
+                    if (error || !data) throw Error('gravacao');
+                    this.toast('Cadastro rejeitado. Ele está na Lixeira, com o motivo.');
+                    this.renderizarSecaoAtual();
+                } catch {
+                    this.toast('Não foi possível rejeitar. Atualize a lista e confira suas permissões.', true);
+                } finally {
+                    this.aprovandoMembro = false;
+                    if (botao) botao.disabled = false;
+                }
+            },
+
+            async excluirPorId(id, botao) {
+                if (!this.can('md') || this.aprovandoMembro) return;
+                if (!confirm('Mover este cadastro para a lixeira? Você poderá restaurá-lo depois.')) return;
+                this.aprovandoMembro = true;
+                if (botao) botao.disabled = true;
+                try {
+                    const {data,error} = await db.from('membros').update({excluido_em:new Date().toISOString()}).eq('id',id).is('excluido_em',null).select('id').maybeSingle();
+                    if (error || !data) throw Error('gravacao');
+                    this.toast('Movido para a lixeira.');
+                    this.renderizarSecaoAtual();
+                } catch {
+                    this.toast('Não foi possível mover para a lixeira.', true);
+                } finally {
+                    this.aprovandoMembro = false;
+                    if (botao) botao.disabled = false;
+                }
             },
 
             async aprovarPorId(id, botao) {
