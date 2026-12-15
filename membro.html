@@ -106,7 +106,6 @@
 
         <form id="form" onsubmit="enviar(event)" novalidate>
             <div class="form-grupo" id="grupo-preexistente"><label for="membro-preexistente">Você já é membro da IBO? *</label><select id="membro-preexistente" required><option value="" selected disabled>Selecione</option><option value="sim">Sim, já sou membro</option><option value="nao">Não, desejo me tornar membro</option></select></div>
-            <div class="form-grupo" id="grupo-igreja-origem" style="display:none"><label for="igreja-origem">Igreja de origem *</label><input type="text" id="igreja-origem" maxlength="120" placeholder="Igreja onde você congregava"></div>
             <div class="form-grupo">
                 <label for="nome">Nome completo *</label>
                 <input type="text" id="nome" maxlength="120" autocomplete="name" required>
@@ -172,7 +171,13 @@
                 </div>
             </fieldset>
 
-            <div class="form-grupo">
+            <div id="bloco-desejo" style="display:none">
+                <div class="form-grupo"><label for="como-conheceu">Como você nos conheceu? *</label><select id="como-conheceu"><option value="" selected disabled>Selecione</option><option>Convite de amigo ou familiar</option><option>Redes sociais</option><option>Passei em frente à igreja</option><option>Evento ou Legendários</option><option>Culto online</option><option>Outro</option></select></div>
+                <div class="form-grupo"><label for="ja-batizado">Já é batizado(a)? *</label><select id="ja-batizado"><option value="" selected disabled>Selecione</option><option value="sim">Sim</option><option value="nao">Não</option></select></div>
+                <div class="form-grupo" id="grupo-igreja-origem"><label for="igreja-origem">Igreja de origem *</label><input type="text" id="igreja-origem" maxlength="120" placeholder="Igreja onde você congregava"></div>
+            </div>
+
+            <div class="form-grupo" id="grupo-batismo">
                 <label for="batismo">Data de batismo (opcional, se for batizado)</label>
                 <input type="date" id="batismo">
             </div>
@@ -220,8 +225,14 @@
         const COM_LEGENDARIO = PARAMS_URL.get('leg') === '1';
         function ajustarOrigem() {
             const nao = document.getElementById('membro-preexistente').value === 'nao';
-            document.getElementById('grupo-igreja-origem').style.display = nao ? '' : 'none';
+            document.getElementById('bloco-desejo').style.display = nao ? '' : 'none';
+            ajustarBatismo();
         }
+        function ajustarBatismo() {
+            const nao = document.getElementById('membro-preexistente').value === 'nao';
+            document.getElementById('grupo-batismo').style.display = (nao && document.getElementById('ja-batizado').value !== 'sim') ? 'none' : '';
+        }
+        document.getElementById('ja-batizado').addEventListener('change', ajustarBatismo);
         document.getElementById('membro-preexistente').addEventListener('change', ajustarOrigem);
         if (TIPO_URL === 'ja' || TIPO_URL === 'desejo') {
             document.getElementById('membro-preexistente').value = TIPO_URL === 'ja' ? 'sim' : 'nao';
@@ -298,6 +309,10 @@
                 return;
             }
             const val = id => document.getElementById(id).value.trim();
+            if (document.getElementById('membro-preexistente').value === 'nao') {
+                if (!val('como-conheceu')) { erro.textContent = 'Informe como você nos conheceu.'; document.getElementById('como-conheceu').focus(); return; }
+                if (!val('ja-batizado')) { erro.textContent = 'Informe se você já é batizado(a).'; document.getElementById('ja-batizado').focus(); return; }
+            }
             if (document.getElementById('membro-preexistente').value === 'nao' && val('igreja-origem').length < 2) { erro.textContent = 'Informe a sua igreja de origem.'; document.getElementById('igreja-origem').focus(); return; }
             const cep = val('cep').replace(/\D/g, '');
             if (!/^\d{8}$/.test(cep)) { erro.textContent = 'Informe um CEP com 8 números.'; document.getElementById('cep').focus(); return; }
@@ -337,7 +352,9 @@
                 endereco_cidade: val("cidade"),
                 endereco_uf: val("uf"),
                 endereco_pais: "Brasil",
-                data_batismo: document.getElementById('batismo').value || null,
+                como_conheceu: document.getElementById('membro-preexistente').value === 'nao' ? val('como-conheceu') : null,
+                ja_batizado: document.getElementById('membro-preexistente').value === 'nao' ? val('ja-batizado') === 'sim' : null,
+                data_batismo: (document.getElementById('membro-preexistente').value === 'nao' && val('ja-batizado') !== 'sim') ? null : (document.getElementById('batismo').value || null),
                 situacao: 'Aguardando aprovação', // a secretaria confere e aprova no painel
                 ministerio: 'Nenhum',
                 ministerio_interesse: ministerioEscolha === '__nao_sei' ? null : ministerioEscolha,
