@@ -286,20 +286,22 @@
 
         /* Estatísticas */
         .stats-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px; margin-bottom: 24px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px; margin-bottom: 20px;
         }
         .stat-card {
             background: linear-gradient(135deg, rgba(43,143,163,0.2) 0%, rgba(43,143,163,0.05) 100%);
-            border: 1px solid var(--cor-borda); border-radius: 8px; padding: 24px; text-align: center;
+            border: 1px solid var(--cor-borda); border-radius: 12px; padding: 14px 12px; text-align: center;
         }
         .stat-label {
-            font-size: 12px; color: var(--cor-texto-luz); margin-bottom: 12px;
+            font-size: 12px; color: var(--cor-texto-luz); margin-bottom: 6px;
             text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;
         }
-        .stat-number { font-size: 42px; font-weight: 700; color: var(--cor-accent); margin-bottom: 8px; }
+        .stat-number { font-size: 28px; font-weight: 700; color: var(--cor-accent); margin-bottom: 2px; line-height: 1.15; }
         .stat-desc { font-size: 12px; color: var(--cor-texto-luz); line-height: 1.4; }
-        .stats-section { margin-bottom: 32px; }
+        .stats-section { margin-bottom: 24px; }
+        .stats-section>h2{font-size:20px}
+        .stats-section .descricao{margin:0 0 14px}
         .stats-section h3 {
             font-size: 16px; color: var(--cor-branco); margin-bottom: 16px; font-weight: 600;
             padding-bottom: 12px; border-bottom: 1px solid var(--cor-borda);
