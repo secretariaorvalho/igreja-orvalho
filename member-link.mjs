@@ -1,15 +1,462 @@
-import {attachMobile,mobileMask} from './registration-fields.mjs';
-const client=window.supabase?.createClient('https://vjctainlubvwtwbonwbu.supabase.co','sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr');
-const el=id=>document.getElementById(id), status=el('status'), signup=el('signup'), request=el('request');
-let owner=null,revision=0,busy=false;
-let continuation=null;
-try {const saved=JSON.parse(sessionStorage.getItem('ibo-member-continuation')||'null');if(saved&&saved.expires>Date.now())continuation=saved;else sessionStorage.removeItem('ibo-member-continuation');}catch{}
-function prefill(form,keys){if(!continuation)return;for(const key of keys){const input=form.elements.namedItem(key);if(input&&!input.value&&typeof continuation[key]==='string')input.value=key==='phone'?mobileMask(continuation[key]):continuation[key];}}
-function finishContinuation(){continuation=null;try{sessionStorage.removeItem('ibo-member-continuation');}catch{}}
 
-async function user(){const r=await client.auth.getUser();return !r.error?r.data?.user:null;}
-function show(message){status.textContent=message;}
-async function check(){const rev=++revision;owner=null;signup.hidden=true;request.hidden=true;try{if(!client)throw Error();const u=await user();if(rev!==revision)return;if(!u){signup.hidden=false;prefill(signup,['email']);show('Crie sua conta ou entre com uma conta existente.');return;}if(!u.email_confirmed_at){show('Confirme seu e-mail antes de solicitar o vínculo.');return;}owner=u.id;const r=await client.rpc('ibo_member_link_status');if(rev!==revision|| (await user())?.id!==owner)return;if(r.error)throw Error();if(r.data==='linked'){finishContinuation();show('Sua conta já possui vínculo cadastral. Acesse a área de membros pelo portal.');return;}if(r.data==='pending'){show('Sua solicitação está aguardando validação da Secretaria. Você pode atualizar os dados abaixo.');}else show('Informe seus dados para a Secretaria validar o vínculo.');request.hidden=false;prefill(request,['name','birth','phone']);}catch{if(rev===revision)show('Não foi possível validar o acesso. Entre novamente pelo portal.');}}
-signup.addEventListener('submit',async e=>{e.preventDefault();if(busy||!client)return;const d=new FormData(signup);if(d.get('password')!==d.get('confirmation')){show('As senhas não coincidem.');return;}busy=true;const button=signup.querySelector('[type=submit]');button.disabled=true;try{const r=await client.auth.signUp({email:String(d.get('email')).trim(),password:String(d.get('password')),options:{emailRedirectTo:new URL('./solicitar-acesso.html',location.href).href}});if(r.error)throw Error();signup.reset();if(r.data?.session)await check();else show('Confira sua caixa de e-mail para confirmar a conta. Caso já possua cadastro, entre pelo portal.');}catch{show('Não foi possível concluir o cadastro. Confira os dados ou tente entrar pelo portal.');}finally{busy=false;button.disabled=false;}});
-request.addEventListener('submit',async e=>{e.preventDefault();if(busy||!owner)return;const rev=revision,u=owner,d=new FormData(request);busy=true;const button=request.querySelector('[type=submit]');button.disabled=true;try{if((await user())?.id!==u)throw Error();const r=await client.rpc('ibo_submit_member_link',{p_name:String(d.get('name')).trim(),p_birth:d.get('birth'),p_phone:String(d.get('phone')).replace(/\D/g,'')});if(r.error||r.data!==true||(await user())?.id!==u)throw Error();if(rev===revision){finishContinuation();request.reset();await check();}}catch{if(rev===revision)show('Não foi possível salvar a solicitação. Confira os dados e o e-mail confirmado.');}finally{busy=false;button.disabled=false;}});
-client?.auth.onAuthStateChange(e=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(e))setTimeout(check,0);});window.addEventListener('pageshow',check);window.addEventListener('pagehide',()=>{revision++;owner=null;signup.reset();request.reset();});
+import {
+  attachMobile,
+  mobileMask
+} from './registration-fields.mjs';
+
+const client = window.supabase?.createClient(
+  'https://vjctainlubvwtwbonwbu.supabase.co',
+  'sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr'
+);
+
+const el = id => document.getElementById(id);
+
+const status = el('status');
+const signup = el('signup');
+const request = el('request');
+
+let owner = null;
+let revision = 0;
+let busy = false;
+let continuation = null;
+
+try {
+  const saved = JSON.parse(
+    sessionStorage.getItem(
+      'ibo-member-continuation'
+    ) || 'null'
+  );
+
+  if (saved && saved.expires > Date.now()) {
+    continuation = saved;
+  } else {
+    sessionStorage.removeItem(
+      'ibo-member-continuation'
+    );
+  }
+} catch {
+  continuation = null;
+}
+
+function show(message) {
+  status.textContent = message;
+}
+
+function prefill(form, keys) {
+  if (!continuation) return;
+
+  for (const key of keys) {
+    const input = form.elements.namedItem(key);
+
+    if (
+      input &&
+      !input.value &&
+      typeof continuation[key] === 'string'
+    ) {
+      input.value = key === 'phone'
+        ? mobileMask(continuation[key])
+        : continuation[key];
+    }
+  }
+}
+
+function finishContinuation() {
+  continuation = null;
+
+  try {
+    sessionStorage.removeItem(
+      'ibo-member-continuation'
+    );
+  } catch {}
+}
+
+async function user() {
+  const result = await client.auth.getUser();
+
+  return result.error
+    ? null
+    : result.data?.user;
+}
+
+async function saveJourney(u) {
+  if (
+    u.user_metadata?.registration_journey
+      === 'membro'
+  ) {
+    return;
+  }
+
+  const result = await client.auth.updateUser({
+    data: {
+      registration_journey: 'membro'
+    }
+  });
+
+  if (result.error) {
+    console.warn(
+      'Não foi possível registrar a jornada.'
+    );
+  }
+}
+
+async function check() {
+  const rev = ++revision;
+
+  signup.hidden = true;
+  request.hidden = true;
+
+  show('Verificando seu cadastro...');
+
+  try {
+    if (!client) throw Error('client');
+
+    const u = await user();
+
+    if (rev !== revision) return;
+
+    if (!u) {
+      owner = null;
+
+      request.reset();
+
+      signup.hidden = false;
+
+      prefill(signup, ['email']);
+
+      show(
+        'Crie sua conta ou entre com uma ' +
+        'conta existente pelo portal.'
+      );
+
+      return;
+    }
+
+    if (!u.email_confirmed_at) {
+      owner = null;
+
+      show(
+        'Seu acesso ainda não está liberado. ' +
+        'Procure a Secretaria.'
+      );
+
+      return;
+    }
+
+    const [access, link] = await Promise.all([
+      client.rpc('ibo_my_access_tier'),
+      client.rpc('ibo_member_link_status')
+    ]);
+
+    if (
+      rev !== revision ||
+      (await user())?.id !== u.id
+    ) {
+      return;
+    }
+
+    if (
+      access.error ||
+      !access.data ||
+      link.error
+    ) {
+      throw Error('access');
+    }
+
+    if (owner !== u.id) {
+      request.reset();
+    }
+
+    owner = u.id;
+
+    if (link.data === 'linked') {
+      finishContinuation();
+
+      show(
+        'Seu cadastro já está aprovado. ' +
+        'Acesse sua área de membro pelo portal.'
+      );
+
+      return;
+    }
+
+    if (link.data === 'pending') {
+      finishContinuation();
+
+      show(
+        'Seu cadastro foi enviado com sucesso ' +
+        'e está aguardando aprovação da Secretaria.'
+      );
+
+      return;
+    }
+
+    await saveJourney(u);
+
+    if (
+      rev !== revision ||
+      (await user())?.id !== u.id
+    ) {
+      return;
+    }
+
+    request.hidden = false;
+
+    prefill(request, [
+      'name',
+      'birth',
+      'phone'
+    ]);
+
+    show(
+      'Sua conta está criada. ' +
+      'Preencha seus dados para concluir ' +
+      'a solicitação de cadastro.'
+    );
+
+  } catch {
+    if (rev !== revision) return;
+
+    owner = null;
+
+    show(
+      'Não foi possível consultar seu cadastro. ' +
+      'Atualize a página e tente novamente.'
+    );
+  }
+}
+
+signup.addEventListener(
+  'submit',
+  async e => {
+    e.preventDefault();
+
+    if (busy || !client) return;
+
+    const d = new FormData(signup);
+
+    const email =
+      String(d.get('email')).trim();
+
+    const password =
+      String(d.get('password'));
+
+    const confirmation =
+      String(d.get('confirmation'));
+
+    if (password !== confirmation) {
+      show('As senhas não coincidem.');
+      return;
+    }
+
+    if (password.length < 8) {
+      show(
+        'A senha deve possuir pelo menos ' +
+        '8 caracteres.'
+      );
+      return;
+    }
+
+    busy = true;
+
+    const button =
+      signup.querySelector('[type=submit]');
+
+    button.disabled = true;
+
+    show('Criando sua conta...');
+
+    try {
+      const result = await client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            registration_journey: 'membro'
+          },
+          emailRedirectTo: new URL(
+            './solicitar-acesso.html',
+            location.href
+          ).href
+        }
+      });
+
+      if (result.error) {
+        if (
+          result.error.code === 'user_already_exists'
+        ) {
+          show(
+            'Este e-mail já possui uma conta. ' +
+            'Entre pelo portal para continuar ' +
+            'seu cadastro.'
+          );
+
+          return;
+        }
+
+        throw result.error;
+      }
+
+      signup.reset();
+
+      if (result.data?.session) {
+        await check();
+      } else {
+        show(
+          'Entre pelo portal com seu e-mail ' +
+          'e senha para continuar o cadastro.'
+        );
+      }
+
+    } catch {
+      show(
+        'Não foi possível concluir a criação ' +
+        'da conta. Confira os dados e tente novamente.'
+      );
+
+    } finally {
+      busy = false;
+      button.disabled = false;
+    }
+  }
+);
+
+request.addEventListener(
+  'submit',
+  async e => {
+    e.preventDefault();
+
+    if (
+      busy ||
+      !owner ||
+      !client
+    ) {
+      return;
+    }
+
+    const rev = revision;
+    const u = owner;
+    const d = new FormData(request);
+
+    const name =
+      String(d.get('name') || '').trim();
+
+    const birth = d.get('birth');
+
+    const phone =
+      String(d.get('phone') || '')
+        .replace(/\D/g, '');
+
+    if (
+      !name ||
+      !birth ||
+      phone.length < 10 ||
+      phone.length > 11
+    ) {
+      show(
+        'Confira seu nome, data de nascimento ' +
+        'e telefone antes de enviar.'
+      );
+      return;
+    }
+
+    busy = true;
+
+    const button =
+      request.querySelector('[type=submit]');
+
+    button.disabled = true;
+
+    show('Enviando seu cadastro...');
+
+    try {
+      if ((await user())?.id !== u) {
+        throw Error('session');
+      }
+
+      const result = await client.rpc(
+        'ibo_submit_member_link',
+        {
+          p_name: name,
+          p_birth: birth,
+          p_phone: phone
+        }
+      );
+
+      if (
+        result.error ||
+        result.data !== true ||
+        (await user())?.id !== u
+      ) {
+        throw Error('save');
+      }
+
+      if (rev !== revision) return;
+
+      finishContinuation();
+
+      request.reset();
+
+      await check();
+
+    } catch {
+      if (rev === revision) {
+        show(
+          'Não foi possível enviar seu cadastro. ' +
+          'Confira os dados e tente novamente.'
+        );
+      }
+
+    } finally {
+      busy = false;
+      button.disabled = false;
+    }
+  }
+);
+
+client?.auth.onAuthStateChange(event => {
+  if (event === 'SIGNED_OUT') {
+    revision++;
+
+    owner = null;
+
+    signup.reset();
+    request.reset();
+
+    setTimeout(check, 0);
+
+    return;
+  }
+
+  if (
+    event === 'SIGNED_IN' &&
+    !busy &&
+    !owner
+  ) {
+    setTimeout(() => {
+      if (!busy && !owner) {
+        check();
+      }
+    }, 0);
+  }
+});
+
+window.addEventListener(
+  'pageshow',
+  () => {
+    if (!busy) check();
+  }
+);
+
+window.addEventListener(
+  'pagehide',
+  () => {
+    revision++;
+
+    owner = null;
+
+    signup.reset();
+    request.reset();
+
+    request.hidden = true;
+  }
+);
