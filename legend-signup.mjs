@@ -1,3 +1,7 @@
+import {
+  mobileMask,
+  cepMask
+} from './registration-fields.mjs';
 
 const client = window.supabase?.createClient(
   'https://vjctainlubvwtwbonwbu.supabase.co',
@@ -16,6 +20,7 @@ let owner = null;
 let revision = 0;
 let busy = false;
 let loginMode = false;
+let populating = false;
 
 function say(message) {
   status.textContent = message;
@@ -50,33 +55,52 @@ accountSwitch.onclick = () => {
   accountForms();
 };
 
+// Campos que a pessoa já digitou nunca são sobrescritos por dados
+// carregados do servidor.
+request.addEventListener('input', e => {
+  if (!populating && e.target?.name) {
+    e.target.dataset.touched = '1';
+  }
+});
+
+request.addEventListener('reset', () => {
+  for (const input of request.elements) {
+    delete input.dataset.touched;
+  }
+});
+
+function fill(record) {
+  if (!record) return;
+
+  populating = true;
+
+  try {
+    for (
+      const input of
+      request.querySelectorAll('input,select')
+    ) {
+      if (input.dataset.touched) continue;
+
+      const value = record[input.name] ?? '';
+
+      input.value =
+        input.name === 'phone'
+          ? mobileMask(value)
+          : input.name === 'postal_code'
+            ? cepMask(value)
+            : value;
+    }
+  } finally {
+    populating = false;
+  }
+}
+
 async function user() {
   const result = await client.auth.getUser();
 
   return result.error
     ? null
     : result.data?.user;
-}
-
-async function saveJourney(u) {
-  if (
-    u.user_metadata?.registration_journey
-      === 'legendario'
-  ) {
-    return;
-  }
-
-  const result = await client.auth.updateUser({
-    data: {
-      registration_journey: 'legendario'
-    }
-  });
-
-  if (result.error) {
-    console.warn(
-      'Não foi possível salvar a etapa cadastral.'
-    );
-  }
 }
 
 async function check() {
@@ -106,9 +130,26 @@ async function check() {
       return;
     }
 
-    if (!u.email_confirmed_at) {
+    // Garante a conta de acesso e informa a situação cadastral.
+    const registration =
+      await client.rpc('ibo_registration_state');
+
+    if (
+      rev !== revision ||
+      (await user())?.id !== u.id
+    ) {
+      return;
+    }
+
+    if (registration.error || !registration.data) {
+      throw Error('access');
+    }
+
+    if (registration.data.blocked) {
+      owner = null;
+
       say(
-        'Seu acesso ainda não está liberado. ' +
+        'Seu acesso está indisponível. ' +
         'Procure a Secretaria.'
       );
 
@@ -116,12 +157,10 @@ async function check() {
     }
 
     const [
-      tier,
       pending,
       active,
       personal
     ] = await Promise.all([
-      client.rpc('ibo_my_access_tier'),
       client.rpc('ibo_my_legend_profile_request'),
       client.rpc('ibo_my_legend_period'),
       client.rpc('ibo_my_legend_personal')
@@ -135,8 +174,6 @@ async function check() {
     }
 
     if (
-      tier.error ||
-      !tier.data ||
       pending.error ||
       active.error ||
       personal.error
@@ -156,7 +193,8 @@ async function check() {
       Array.isArray(active.data) &&
       active.data.length > 0;
 
-    const record = pending.data ??
+    fill(
+      pending.data ??
       (
         approved
           ? {
@@ -164,19 +202,19 @@ async function check() {
               ...personal.data
             }
           : null
+      )
+    );
+
+    if (
+      !approved &&
+      !pending.data &&
+      registration.data.journey !== 'legendario'
+    ) {
+      // Apenas orienta a retomada do cadastro; não concede acesso.
+      await client.rpc(
+        'ibo_set_registration_journey',
+        { p_journey: 'legendario' }
       );
-
-    if (record) {
-      for (
-        const input of
-        request.querySelectorAll('input,select')
-      ) {
-        input.value = record[input.name] ?? '';
-      }
-    }
-
-    if (!approved && !pending.data) {
-      await saveJourney(u);
     }
 
     if (
@@ -336,8 +374,11 @@ login.onsubmit = e => {
 
     if (result.error) {
       say(
-        'E-mail ou senha incorretos. ' +
-        'Confira os dados e tente novamente.'
+        result.error.code === 'email_not_confirmed'
+          ? 'Seu e-mail ainda não foi confirmado. ' +
+            'Procure a Secretaria.'
+          : 'E-mail ou senha incorretos. ' +
+            'Confira os dados e tente novamente.'
       );
       return;
     }
