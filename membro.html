@@ -194,8 +194,9 @@
         <div class="sucesso" id="sucesso" hidden>
             <div class="check">✓</div>
             <h2>Cadastro enviado!</h2>
-            <p>Obrigado! A nossa secretaria vai conferir os seus dados e confirmar o seu cadastro. Deus abençoe!</p>
+            <p>Obrigado! Seu cadastro foi enviado para a secretaria e está aguardando aprovação. Você não precisa enviar novamente. Deus abençoe!</p>
             <a class="botao link-novo" style="display:block;text-decoration:none" href="./solicitar-acesso.html">Criar conta ou vincular acesso ao aplicativo</a><p style="margin-top:12px">O acesso depende da conferência pela secretaria.</p>
+        <button type="button" class="botao link-novo" id="btn-outra-pessoa" onclick="novoCadastro()">Cadastrar outra pessoa neste aparelho</button>
         </div>
 
         <p class="rodape">Seus dados ficam protegidos e só a secretaria da igreja tem acesso.</p>
@@ -341,13 +342,29 @@
             mostrarSucesso();
         }
 
+        // Lembra, só neste aparelho, que o cadastro já foi enviado, para não voltar ao formulário vazio
+        // ao recarregar ou voltar na página (evita envios repetidos).
+        const CHAVE_ENVIADO = 'ibo_cadastro_enviado';
+        function lembrarEnvio() { try { localStorage.setItem(CHAVE_ENVIADO, String(Date.now())); } catch (e) {} }
+        function jaEnviouNesteAparelho() { try { return !!localStorage.getItem(CHAVE_ENVIADO); } catch (e) { return false; } }
+        function restaurarEstadoEnviado() {
+            if (jaEnviouNesteAparelho()) {
+                document.getElementById('form').hidden = true;
+                document.getElementById('sucesso').hidden = false;
+            }
+        }
+        window.addEventListener('pageshow', restaurarEstadoEnviado);
+        restaurarEstadoEnviado();
+
         function mostrarSucesso() {
+            lembrarEnvio();
             document.getElementById('form').hidden = true;
             document.getElementById('sucesso').hidden = false;
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         function novoCadastro() {
+            try { localStorage.removeItem(CHAVE_ENVIADO); } catch (e) {}
             document.getElementById('form').reset();
             document.getElementById('form').hidden = false;
             document.getElementById('sucesso').hidden = true;
