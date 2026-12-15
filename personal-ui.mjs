@@ -47,6 +47,9 @@ function render(rows,key,filtered=false){
  if(key==='prayer'){renderPrayer(rows);return;}
  if(key==='devotionals'){renderDevotionals(rows);return;}
  if(key==='legend'){for(const row of rows)renderLegendProfile(row);return;}
+ if(key==='member'&&rows.length===0){
+ const link=document.createElement('a');link.className='action';link.href='./solicitar-acesso.html';link.textContent='Vincular meu cadastro';output.append(link);return;
+ }
  if(key==='member'&&rows.length===1){
   const edit=document.createElement('button');edit.type='button';edit.className='action';edit.textContent='Editar meu perfil';output.append(edit);
   edit.onclick=async()=>{if(!authorized)return;const g=generation;edit.disabled=true;try{
@@ -59,12 +62,12 @@ function render(rows,key,filtered=false){
  }
 
  for(const row of rows){
-  const item=document.createElement('dl');
+  const item=document.createElement('dl');if(key==='member')item.className='member-profile-grid';
   for(const [key,label] of Object.entries(labels)){
    if(!(key in row))continue;
    const dt=document.createElement('dt');dt.textContent=label;
    const dd=document.createElement('dd');dd.textContent=key==='kind'&&noticeNames[row[key]]?noticeNames[row[key]]:typeof row[key]==='string' && /^\d{4}-\d{2}-\d{2}$/.test(row[key]) ? row[key].split('-').reverse().join('/') : typeof row[key]==='string' && ['starts_at','ends_at','created_at','read_at'].includes(key) && Number.isFinite(Date.parse(row[key])) ? new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(row[key])) : Array.isArray(row[key])?(row[key].join(', ')||'Não informado'):String(row[key]??'—');
-   item.append(dt,dd);
+   if(item.classList.contains('member-profile-grid')){if(key==='member_id')continue;const field=document.createElement('div');if(label==='Nome'||label==='E-mail')field.className='profile-wide';field.append(dt,dd);item.append(field);}else item.append(dt,dd);
   }
   if(row.kind==='event' && (row.registration_open===true||row.registered===true)){
    const button=document.createElement('button');button.type='button';button.textContent=row.registered?'Cancelar inscrição':'Inscrever-me';
@@ -202,7 +205,7 @@ async function refreshPersonalHeader(current){
 async function load(key){
  if(!authorized||!readers[key])return;
  clear();const current=generation;status.textContent='Consultando...';
- try{const rows=await readers[key]();if(current!==generation)return;render(rows,key);if(key==='notifications')notificationBadge(rows.filter(n=>!n.read_at).length);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':rows.length?'Tudo pronto.':'Ainda não há informações por aqui.';}
+ try{const rows=await readers[key]();if(current!==generation)return;render(rows,key);if(key==='notifications')notificationBadge(rows.filter(n=>!n.read_at).length);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':rows.length?'Tudo pronto.':key==='member'?'Seu acesso ainda não está vinculado a um cadastro ativo. Solicite a vinculação à Secretaria.':'Ainda não há informações por aqui.';}
  catch{if(current===generation){clear();status.textContent='Não foi possível consultar. Verifique sua sessão e autorização.';}}
 }
 async function mutate(button,action,key){

@@ -391,6 +391,26 @@
             td.col-nome { font-size: 15px; padding-bottom: 6px; }
             td.col-nome::before { display: none; }
         }
+            .usuarios-toolbar { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:center; margin:12px 0 6px; }
+        .usuarios-toolbar > .botao, .usuarios-toolbar > input, .usuarios-toolbar > select { min-width:0; width:100%; margin:0; height:44px; padding:0 8px; font-size:14px; }
+        .usuarios-toolbar > .botao { white-space:nowrap; }
+        #total-usuarios { margin:6px 0 12px; font-size:12px; }
+        @media(max-width:480px) {
+          .usuarios-toolbar { grid-template-columns:auto minmax(0,1fr) minmax(0,0.85fr); gap:6px; }
+          .usuarios-toolbar > input, .usuarios-toolbar > select, .usuarios-toolbar > .botao { font-size:13px; padding:0 6px; }
+          .usuarios-toolbar > input, .usuarios-toolbar > select { font-size:16px; }
+        }
+            .usuarios-cards {display:grid;gap:8px;}
+        .usuario-card {border:1px solid var(--cor-borda);border-radius:12px;padding:12px;background:var(--cor-card);}
+        .usuario-resumo {display:flex;align-items:center;gap:10px;}
+        .usuario-identidade {display:grid;gap:3px;flex:1;min-width:0;}
+        .usuario-identidade strong {font-size:15px;color:var(--cor-branco);overflow-wrap:anywhere;}
+        .usuario-identidade small,.usuario-email {font-size:12px;color:var(--cor-texto-luz);overflow-wrap:anywhere;}
+        .usuario-funcao {font-size:13px;color:var(--cor-accent);}
+        .usuario-editar {display:grid;place-items:center;flex:0 0 44px;height:44px;background:transparent;border:1px solid var(--cor-borda);border-radius:9px;color:var(--cor-accent);cursor:pointer;}
+        .usuario-form {display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--cor-borda);}
+        .usuario-form .select-filtro {width:100%;min-width:0;}
+        .usuario-acoes {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
     </style>
 <link rel="stylesheet" href="./gestao-theme.css">
 <link rel="stylesheet" href="./area-switch.css">
@@ -705,16 +725,22 @@
                 <div id="usuarios" class="abas">
                     <div class="secao-lista">
                         <h2>Usuários</h2>
-                        <p class="descricao">Crie a conta da pessoa aqui, com uma senha provisória, e passe o e-mail e a senha para ela. Depois ela pode trocar a senha em "Esqueci minha senha".</p>
-                        <div style="margin-bottom:16px"><button class="botao botao-primario" onclick="app.abrirNovoUsuario()">+ Novo usuário</button></div>
-                        <div class="tabela-container">
-                            <table>
-                                <thead>
-                                    <tr><th>Nome</th><th>E-mail</th><th>Acesso</th><th>Ações</th></tr>
-                                </thead>
-                                <tbody id="tabela-usuarios"></tbody>
-                            </table>
+                        <div class="usuarios-toolbar">
+                            <button type="button" class="botao botao-primario" aria-label="Novo usuário" onclick="app.abrirNovoUsuario()">+ Novo</button>
+                            <input type="search" id="busca-usuarios" aria-label="Buscar usuário por nome ou e-mail" placeholder="Buscar nome" oninput="app.filtrarUsuarios()">
+                            <select id="filtro-funcao-usuarios" class="select-filtro" aria-label="Filtrar por função" onchange="app.filtrarUsuarios()">
+                                <option value="">Função: todas</option>
+                                <option value="administrativos">Administrativos</option>
+                                <option value="general">Administrador geral</option>
+                                <option value="admin">Administrador</option>
+                                <option value="secretaria">Secretaria</option>
+                                <option value="jornada">Jornada</option>
+                                <option value="lider">Líder</option>
+                                <option value="pendente">Sem acesso administrativo</option>
+                            </select>
                         </div>
+                        <p class="descricao" id="total-usuarios" aria-live="polite"></p>
+                        <div id="tabela-usuarios" class="usuarios-cards"></div>
                         <div id="mensagem-vazia-usuarios" class="mensagem-vazia"></div>
                     </div>
                 </div>
@@ -773,6 +799,7 @@
                 <h2>Novo usuário</h2>
                 <button class="fechar-modal" type="button" onclick="app.fecharNovoUsuario()" aria-label="Fechar">×</button>
             </div>
+            <p class="descricao">Crie uma conta com senha provisória. A pessoa poderá trocar a senha em "Esqueci minha senha".</p>
             <form id="form-usuario" onsubmit="app.criarUsuario(event)" autocomplete="off">
                 <div class="form-grupo">
                     <label>Nome *</label>
@@ -1461,8 +1488,8 @@
                 }
                 msgVazia.textContent = '';
                 tbody.innerHTML = data.map(m => `
-                    <tr>
-                        <td class="col-nome" data-label="Nome"><span class="nome-clicavel" onclick="app.abrirMembro(${Number(m.id)})">${esc(m.nome)}</span></td>
+                    <tr style="cursor:pointer" onclick="if(!event.target.closest('button,a,input,select'))app.abrirMembro(${Number(m.id)})">
+                        <td class="col-nome" data-label="Nome"><button type="button" class="nome-clicavel" style="background:none;border:0;font:inherit;text-align:left;padding:8px 0" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">${esc(m.nome)}</button><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="botao botao-secundario botao-pequeno" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">Ver cadastro</button>${m.situacao === "Aguardando aprovação" && this.can("ma") ? `<button type="button" class="botao botao-primario botao-pequeno" onclick="event.stopPropagation();app.aprovarPorId(${Number(m.id)},this)">Aprovar cadastro</button>` : ""}</div></td>
                         <td data-label="Telefone">${esc(m.telefone) || '—'}</td>
                         <td data-label="Nascimento">${formatarData(m.data_nascimento)}</td>
                         <td data-label="Ministério">${esc(m.ministerio)}</td>
@@ -1615,9 +1642,34 @@
             },
 
             async renderUsuarios() {
-                const { data, error } = await db.from('perfis').select('user_id,email,papel,nome,celula_id').order('email');
-                if (error) { this.toast('Erro ao carregar os usuários.', true); return; }
+                const token = this.tokenUsuarios = (this.tokenUsuarios || 0) + 1;
+                const ator = this.perfil?.id;
+                this.usuariosCarregados = [];
+                this.filtrarUsuarios();
+                const todos = [];
+                for (let inicio = 0; ; inicio += 500) {
+                    const { data, error } = await db.from('perfis').select('user_id,email,papel,nome,celula_id').order('user_id').range(inicio,inicio+499);
+                    if (token !== this.tokenUsuarios || this.perfil?.id !== ator) return;
+                    if (error || !data) { this.toast('Erro ao carregar os usuários.', true); return; }
+                    todos.push(...data);
+                    if (data.length < 500) break;
+                }
+                this.usuariosCarregados = todos;
+                this.filtrarUsuarios();
+            },
 
+            filtrarUsuarios() {
+                const normalizar = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+                const busca = normalizar(document.getElementById('busca-usuarios').value);
+                const filtro = document.getElementById('filtro-funcao-usuarios').value;
+                const funcao = u => u.user_id === this.perfil?.id && this.perfil?.tier === 'general' ? 'general' : u.papel;
+                const todos = this.usuariosCarregados || [];
+                const data = todos.filter(u => {
+                    const papel = funcao(u);
+                    return (!busca || normalizar(u.nome).includes(busca) || normalizar(u.email).includes(busca)) &&
+                        (!filtro || (filtro === 'administrativos' ? papel !== 'pendente' : filtro === papel));
+                }).sort((a,b) => String(a.nome || a.email || '').localeCompare(String(b.nome || b.email || ''),'pt-BR',{sensitivity:'base'}));
+                document.getElementById('total-usuarios').textContent = data.length + ' de ' + todos.length + ' usuários';
                 const tbody = document.getElementById('tabela-usuarios');
                 const msgVazia = document.getElementById('mensagem-vazia-usuarios');
 
@@ -1629,26 +1681,48 @@
                 msgVazia.textContent = '';
                 tbody.innerHTML = data.map(u => {
                     const euMesmo = u.user_id === this.perfil.id;
+                    const id = esc(u.user_id);
+                    const papel = funcao(u);
+                    const titulo = papel === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[u.papel] || u.papel;
                     return `
-                    <tr>
-                        <td class="col-nome" data-label="Nome">
-                            <input type="text" class="select-filtro" id="nome-${esc(u.user_id)}" value="${esc(u.nome)}" maxlength="120" placeholder="Sem nome">
-                        </td>
-                        <td data-label="E-mail">${esc(u.email)}${euMesmo ? ' (você)' : ''}</td>
-                        <td data-label="Acesso">
-                            <select class="select-filtro" id="papel-${esc(u.user_id)}" ${euMesmo ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${esc(u.user_id)}')">
-                                ${Object.keys(ROTULOS_PAPEL).map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${euMesmo && this.perfil.tier === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
+                    <article class="usuario-card">
+                        <div class="usuario-resumo">
+                            <div class="usuario-identidade">
+                                <strong>${esc(u.nome || u.email || 'Sem nome')}${euMesmo ? ' <small>(você)</small>' : ''}</strong>
+                                <span class="usuario-funcao">${esc(titulo)}</span>
+                                <span class="usuario-email">${esc(u.email)}</span>
+                            </div>
+                            <button type="button" class="usuario-editar" aria-label="Editar ${esc(u.nome || u.email)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
+                            </button>
+                        </div>
+                        <div id="editar-${id}" class="usuario-form" hidden>
+                            <label for="nome-${id}">Nome</label>
+                            <input type="text" class="select-filtro" id="nome-${id}" value="${esc(u.nome)}" maxlength="120" placeholder="Sem nome">
+                            <label for="papel-${id}">Função</label>
+                            <select class="select-filtro" id="papel-${id}" ${euMesmo || u.papel === 'admin' ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${id}')">
+                                ${Object.keys(ROTULOS_PAPEL).filter(p=>p!=='admin'||u.papel==='admin').map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${papel === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
                             </select>
-                            <select class="select-filtro" id="cel-${esc(u.user_id)}" style="margin-top:6px" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
+                            <select class="select-filtro" id="cel-${id}" aria-label="Célula" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
                                 <option value="">Escolha a célula</option>
                                 ${(this.listaCelulas || []).map(c => `<option value="${Number(c.id)}"${Number(u.celula_id) === Number(c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}
                             </select>
-                        </td>
-                        <td data-label="Ações">
-                            <button class="botao botao-primario botao-pequeno" onclick="app.salvarUsuario('${esc(u.user_id)}', ${euMesmo})">Salvar</button>
-                        </td>
-                    </tr>`;
+                            <div class="usuario-acoes">
+                                <button type="button" class="botao botao-secundario botao-pequeno" onclick="app.filtrarUsuarios()">Cancelar</button>
+                                <button type="button" class="botao botao-primario botao-pequeno" onclick="app.salvarUsuario('${id}', ${euMesmo || u.papel === 'admin'})">Salvar</button>
+                            </div>
+                        </div>
+                    </article>`;
                 }).join('');
+            },
+
+            editarUsuario(id, botao) {
+                const painel = document.getElementById('editar-'+id);
+                if (!painel) return;
+                const abrir = painel.hidden;
+                painel.hidden = !abrir;
+                botao.setAttribute('aria-expanded', String(abrir));
+                if (abrir) painel.querySelector('input')?.focus();
             },
 
             // ---------- Acessos (administrador) ----------
@@ -1737,7 +1811,7 @@
                 }
                 const { error } = await db.from('perfis').update(dados).eq('user_id', userId);
                 if (error) { this.toast('Não foi possível salvar o usuário.', true); return; }
-                if (euMesmo) {
+                if (userId === this.perfil.id) {
                     this.perfil.nome = dados.nome;
                     document.getElementById('menu-rodape').textContent =
                         `${dados.nome ? dados.nome + ' · ' : ''}${this.perfil.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[this.perfil.papel]}`;
@@ -1876,15 +1950,35 @@
             },
 
             async aprovarCadastro() {
-                if (!this.membroEditando || !this.can('ma')) return;
-                const m = this.membroEditando;
-                const dados = { situacao: 'Ativo' };
-                if (m.ministerio_interesse && m.ministerio === 'Nenhum') dados.ministerio = m.ministerio_interesse;
-                const { error } = await db.from('membros').update(dados).eq('id', m.id);
-                if (error) { this.toast('Não foi possível aprovar o cadastro.', true); return; }
-                this.fecharModal();
-                this.toast(dados.ministerio ? `Cadastro aprovado. Vinculado ao ministério ${dados.ministerio}.` : 'Cadastro aprovado. A pessoa agora é membro Ativo.');
-                this.renderizarSecaoAtual();
+                if (!this.membroEditando) return;
+                await this.aprovarPorId(this.membroEditando.id, document.getElementById('btn-aprovar'));
+            },
+
+            async aprovarPorId(id, botao) {
+                if (!this.can('ma') || !this.can('mv') || this.aprovandoMembro) return;
+                this.aprovandoMembro = true;
+                if (botao) botao.disabled = true;
+                const ator = this.perfil?.id;
+                try {
+                    const {data:m,error:leitura} = await db.from('membros').select('id,nome,situacao,ministerio,ministerio_interesse').eq('id',id).is('excluido_em',null).maybeSingle();
+                    if(leitura || !m || m.situacao !== 'Aguardando aprovação') throw Error('Cadastro não está disponível para aprovação.');
+                    const ministerio = m.ministerio_interesse && m.ministerio === 'Nenhum' ? m.ministerio_interesse : null;
+                    if(!window.confirm('Aprovar o cadastro de '+m.nome+'?'+(ministerio?' Ministério: '+ministerio+'.':''))) return;
+                    const sessao = await db.auth.getUser();
+                    if(sessao.error || sessao.data?.user?.id !== ator || this.perfil?.id !== ator) throw Error('Sessão alterada. Entre novamente.');
+                    const dados = {situacao:'Ativo'};
+                    if(ministerio) dados.ministerio=ministerio;
+                    const {data,error} = await db.from('membros').update(dados).eq('id',id).eq('situacao','Aguardando aprovação').is('excluido_em',null).select('id,situacao').maybeSingle();
+                    if(error || !data || data.situacao !== 'Ativo') throw Error('A aprovação não foi confirmada. Confira suas permissões e atualize a lista.');
+                    if(this.membroEditando?.id === id) this.fecharModal();
+                    this.toast('Cadastro aprovado. A pessoa agora é membro Ativo.');
+                    this.renderizarSecaoAtual();
+                } catch(e) {
+                    this.toast(e.message || 'Não foi possível aprovar o cadastro.',true);
+                } finally {
+                    this.aprovandoMembro=false;
+                    if(botao) botao.disabled=false;
+                }
             },
 
             async renderVisitantes() {
@@ -2486,6 +2580,7 @@
             },
 
             async abrirMembro(id) {
+                try {
                 const { data: m, error } = await db.from('membros').select('*').eq('id', id).maybeSingle();
                 if (error || !m) { this.toast('Não foi possível abrir o cadastro.', true); return; }
                 if (!(await this.carregarListas())) return;
@@ -2531,7 +2626,8 @@
                 }
 
                 document.getElementById('modal-membro').classList.add('aberto');
-                this.carregarHistorico(id);
+                this.carregarHistorico(id).catch(()=>this.toast('Histórico indisponível.',true));
+                } catch(e) { this.toast('Não foi possível abrir a ficha. Atualize a página e tente novamente.',true); }
             },
 
             async carregarHistorico(id) {
