@@ -420,6 +420,20 @@
         .usuario-card .usuario-chave {display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:8px;border:1px solid var(--cor-borda);background:transparent;cursor:pointer;color:inherit;margin-left:4px;}
         .usuario-card .usuario-chave:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
         .usuario-card .usuario-editar:focus-visible,.usuario-card .usuario-excluir:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+        /* Usuários: cartões em grade, etiquetas coloridas e botões alinhados */
+        #tabela-usuarios.usuarios-cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:10px;}
+        #tabela-usuarios .usuario-card {padding:12px 14px;}
+        #tabela-usuarios .usuario-resumo {align-items:center;gap:6px;}
+        #tabela-usuarios .usuario-identidade {gap:6px;line-height:1.3;}
+        #tabela-usuarios .usuario-identidade strong {font-size:15px;}
+        #tabela-usuarios .usuario-email {display:block;}
+        #tabela-usuarios .usuario-tags {display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+        #tabela-usuarios .usuario-funcao,#tabela-usuarios .usuario-situacao {display:inline-block;margin:0;padding:2px 10px;border-radius:999px;font-size:12px;line-height:1.5;border:1px solid var(--cor-borda);}
+        #tabela-usuarios .usuario-funcao {color:var(--cor-accent);background:rgba(255,255,255,.04);}
+        #tabela-usuarios .usuario-situacao[data-situacao="approved"] {color:#7fe0a8;border-color:rgba(127,224,168,.45);background:rgba(127,224,168,.10);}
+        #tabela-usuarios .usuario-situacao[data-situacao="incomplete"],#tabela-usuarios .usuario-situacao[data-situacao="pending"] {color:#f3c969;border-color:rgba(243,201,105,.45);background:rgba(243,201,105,.10);}
+        #tabela-usuarios .usuario-situacao[data-situacao="blocked"] {color:#f08b8b;border-color:rgba(240,139,139,.45);background:rgba(240,139,139,.10);}
+        @media (max-width:700px){#tabela-usuarios.usuarios-cards {grid-template-columns:1fr;}}
         .usuarios-toolbar input[type=search]{appearance:none;background:var(--cor-card);border:1px solid var(--cor-borda);border-radius:8px;color:inherit;}
 
  #central-resumo{padding:16px 20px;margin-bottom:14px}.central-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.central-header h2{margin:0;font-size:1.15rem;flex:1}.central-header p{margin:0;color:var(--cor-texto-luz);font-size:.85rem}.central-refresh{width:36px;height:36px;display:grid;place-items:center;border:1px solid #528597;border-radius:8px;color:#8bd2df;background:transparent;cursor:pointer}.central-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.central-card{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 12px;border:1px solid #386071;border-radius:9px;background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;min-width:0;min-height:66px}.central-card:hover,.central-card:focus-visible{background:rgba(130,203,217,.09);border-color:#82cbd9;outline-offset:2px}.central-card .central-icon,.central-arrow{color:#82cbd9;display:grid;place-items:center}.central-card strong{font-size:1.25rem;line-height:1;color:#9ebbc5;font-variant-numeric:tabular-nums}.central-card[data-pending="true"] strong{color:#ffb773}.central-card .central-label{font-size:.86rem;line-height:1.3;overflow-wrap:anywhere}.central-card .central-detail{display:block;font-size:.74rem;color:#82cbd9;margin-top:3px}.central-card .central-end{display:flex;align-items:center;gap:8px}@media(max-width:768px){#central-resumo{padding:12px}.central-cards{grid-template-columns:1fr;gap:6px}.central-card{min-height:49px;padding:8px 10px}.central-card .central-detail{display:none}.central-header h2{font-size:1rem}.central-header p{font-size:.78rem}}
@@ -1779,9 +1793,11 @@
                     <div class="usuario-resumo">
                         <div class="usuario-identidade">
                             <strong>${esc(nomeVisivel)}${euMesmo ? ' <small>(você)</small>' : ''}</strong>
-                            <span class="usuario-funcao">${esc(titulo)}${escopo}</span>
-                            <span class="descricao usuario-situacao" data-situacao="${esc(u.registration)}">${esc(SITUACOES_USUARIO[u.registration] || '')}</span>
                             ${u.nome && String(u.nome).trim().toLowerCase() !== String(u.email || '').trim().toLowerCase() ? `<span class="usuario-email">${esc(u.email)}</span>` : ''}
+                            <div class="usuario-tags">
+                                <span class="usuario-funcao">${esc(titulo)}${escopo}</span>
+                                <span class="descricao usuario-situacao" data-situacao="${esc(u.registration)}">${esc(SITUACOES_USUARIO[u.registration] || '')}</span>
+                            </div>
                         </div>
                         <button type="button" class="usuario-editar" aria-label="Editar ${esc(nomeVisivel)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
