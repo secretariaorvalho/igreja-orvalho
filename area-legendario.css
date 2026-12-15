@@ -24,3 +24,11 @@
 
 /* Legendários: black, charcoal and orange; same approved layout. */
 body.legend-page{--bg:#101010;--card:#191817;--muted:#d2c5bb;--accent:#ff963e;background-color:#101010}.legend-page .member-card,.legend-page .member-module,.legend-page .legend-summary,.legend-page .member-bell,.legend-page .ibo-area-switch,.legend-page .legend-tabs button,.legend-page .top-history-card{background:linear-gradient(145deg,#282321ee,#121212f2);border-color:#805538}.legend-page .member-module:hover,.legend-page .member-module[aria-pressed=true],.legend-page .ibo-area-switch a[aria-current=page]{background:#493022;border-color:#ff963e;color:#fff;box-shadow:inset 0 0 0 1px #ff963e66}.legend-page .member-card small,.legend-page .member-module small,.legend-page .legend-profile-field small,.legend-page .top-history-card p{color:#d2c5bb}.legend-page .member-header,.legend-page .member-top{border-color:#80553877}.legend-page .legend-live input,.legend-page .legend-live select,.legend-page .top-period-range{background:#181615;border-color:#805538}.legend-page .legend-shortcuts button,.legend-page .top-history-actions button,.legend-page .top-history-pagination button{background:#25201d;border-color:#805538;color:#ffbd88}
+
+/* Compact shortcuts: icon and title share the first row. */
+body.member-home .member-dashboard .member-module,body.legend-page .legend-dashboard .member-module{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;gap:5px 8px;min-height:76px;padding:12px;text-align:left}
+body.member-home .member-module>span,body.legend-page .member-module>span{display:contents}
+body.member-home .member-module svg,body.legend-page .member-module svg{grid-column:1;grid-row:1;width:22px;height:22px}
+body.member-home .member-module strong,body.legend-page .member-module strong{grid-column:2;grid-row:1;font-size:clamp(12px,3.4vw,16px);overflow-wrap:anywhere}
+body.member-home .member-module small,body.legend-page .member-module small{grid-column:1/-1;grid-row:2;margin:0;font-size:12px}
+.member-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.member-profile-grid div{min-width:0}.member-profile-grid dt{font-size:12px;color:#b0cbd6}.member-profile-grid dd{overflow-wrap:anywhere;margin:4px 0 0}.member-profile-grid .profile-wide{grid-column:1/-1}
