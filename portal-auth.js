@@ -8,6 +8,8 @@
     "sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr"
   );
 
+  const REDIRECT_PREFIX = "ibo-redirect:";
+
   let revision = 0;
   let signingIn = false;
   let signingOut = false;
@@ -16,6 +18,9 @@
     el("portal-admin").hidden = true;
     el("portal-admin-locked").hidden = false;
     el("portal-signout").hidden = true;
+
+    const next = el("portal-continue");
+    if (next) next.hidden = true;
   }
 
   function status(message) {
@@ -26,6 +31,61 @@
     window.location.replace(
       new URL(path, window.location.href).href
     );
+  }
+
+  // O redirecionamento automático acontece uma vez por sessão do navegador.
+  // Quem volta ao portal pelo link "Portal" vê o estado e o botão
+  // "Continuar cadastro", pode sair da conta e não fica preso em loop.
+  function redirectKey(userId) {
+    return REDIRECT_PREFIX + userId;
+  }
+
+  function alreadyRedirected(userId, path) {
+    try {
+      return sessionStorage.getItem(redirectKey(userId)) === path;
+    } catch {
+      return false;
+    }
+  }
+
+  function rememberRedirect(userId, path) {
+    try {
+      sessionStorage.setItem(redirectKey(userId), path);
+    } catch {
+      // Sem armazenamento, o botão "Continuar cadastro" continua disponível.
+    }
+  }
+
+  function forgetRedirects() {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+
+        if (key && key.startsWith(REDIRECT_PREFIX)) {
+          sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Nada a limpar.
+    }
+  }
+
+  // A jornada vem do servidor. O metadado do navegador só ajuda a escolher
+  // a página para contas antigas e nunca decide permissões.
+  function destination(state, user) {
+    const journey =
+      state.journey ||
+      user.user_metadata?.registration_journey;
+
+    if (journey === "legendario") {
+      return "./cadastro-legendario.html";
+    }
+
+    if (journey === "membro") {
+      return "./solicitar-acesso.html";
+    }
+
+    return "./cadastre-se.html";
   }
 
   async function refresh() {
@@ -54,19 +114,12 @@
       el("portal-login").hidden = true;
       el("portal-signout").hidden = false;
 
-      const [profile, access] = await Promise.all([
-        client
-          .from("perfis")
-          .select("papel")
-          .eq("user_id", user.id)
-          .maybeSingle(),
-
-        client.rpc("ibo_my_access_tier")
-      ]);
+      const registration =
+        await client.rpc("ibo_registration_state");
 
       if (current !== revision) return;
 
-      if (access.error || !access.data) {
+      if (registration.error || !registration.data) {
         status(
           "Não foi possível validar seu acesso. " +
           "Entre novamente ou procure a Secretaria."
@@ -74,7 +127,17 @@
         return;
       }
 
-      const tier = access.data;
+      const state = registration.data;
+
+      if (state.blocked) {
+        status(
+          "Seu acesso está indisponível. " +
+          "Procure a Secretaria."
+        );
+        return;
+      }
+
+      const tier = state.tier;
 
       const privileged = [
         "general",
@@ -85,18 +148,19 @@
         privileged ||
         (
           tier === "common" &&
-          !profile.error &&
           [
             "secretaria",
             "jornada",
             "lider"
-          ].includes(profile.data?.papel)
+          ].includes(state.legacy_role)
         );
 
       el("portal-admin").hidden = !allowed;
       el("portal-admin-locked").hidden = allowed;
 
       if (allowed) {
+        forgetRedirects();
+
         status(
           tier === "general"
             ? "Administrador geral"
@@ -108,120 +172,37 @@
         return;
       }
 
-      const [
-        member,
-        legendPending,
-        legendApproved
-      ] = await Promise.all([
-        client.rpc("ibo_member_link_status"),
-        client.rpc("ibo_my_legend_profile_request"),
-        client.rpc("ibo_my_legend_period")
-      ]);
-
-      if (current !== revision) return;
-
-      if (
-        member.error ||
-        legendPending.error ||
-        legendApproved.error
-      ) {
-        status(
-          "Não foi possível consultar seu cadastro. " +
-          "Tente novamente."
-        );
-        return;
-      }
-
-      const memberLinked =
-        member.data === "linked";
-
-      const memberPending =
-        member.data === "pending";
-
-      const legendHasRequest =
-        Boolean(legendPending.data);
-
-      const legendIsApproved =
-        Array.isArray(legendApproved.data) &&
-        legendApproved.data.length > 0;
-
-      const journey =
-        user.user_metadata?.registration_journey;
-
-      if (journey === "legendario") {
-        if (legendIsApproved && !legendHasRequest) {
-          status("Cadastro de Legendário aprovado.");
-          return;
-        }
-
-        status(
-          legendHasRequest
-            ? "Seu cadastro aguarda aprovação."
-            : "Continue seu cadastro de Legendário."
-        );
-
-        redirect("./cadastro-legendario.html");
-        return;
-      }
-
-      if (journey === "membro") {
-        if (memberLinked) {
-          status("Cadastro de membro aprovado.");
-          return;
-        }
-
-        status(
-          memberPending
-            ? "Sua solicitação aguarda aprovação."
-            : "Continue seu cadastro de membro."
-        );
-
-        redirect("./solicitar-acesso.html");
-        return;
-      }
-
-      if (
-        legendHasRequest &&
-        !memberPending &&
-        !memberLinked
-      ) {
-        status("Seu cadastro aguarda aprovação.");
-        redirect("./cadastro-legendario.html");
-        return;
-      }
-
-      if (
-        memberPending &&
-        !legendHasRequest &&
-        !legendIsApproved
-      ) {
-        status("Sua solicitação aguarda aprovação.");
-        redirect("./solicitar-acesso.html");
-        return;
-      }
-
-      if (
-        memberLinked ||
-        legendIsApproved
-      ) {
+      if (state.state === "approved") {
+        forgetRedirects();
         status("Conta autenticada.");
         return;
       }
 
-      if (
-        memberPending ||
-        legendHasRequest
-      ) {
-        status("Você possui solicitações em análise.");
+      const target = destination(state, user);
+      const next = el("portal-continue");
+
+      if (next) {
+        next.href = target;
+        next.hidden = false;
+      }
+
+      if (state.state === "pending") {
+        status(
+          "Seu cadastro foi enviado e aguarda aprovação."
+        );
+      } else {
+        status(
+          "Seu cadastro ainda não foi concluído. " +
+          "Continue de onde parou."
+        );
+      }
+
+      if (alreadyRedirected(user.id, target)) {
         return;
       }
 
-      status(
-        "Seu cadastro ainda não foi concluído. " +
-        "Selecione a área para continuar."
-      );
-
-      redirect("./cadastre-se.html");
+      rememberRedirect(user.id, target);
+      redirect(target);
 
     } catch {
       if (current !== revision) return;
@@ -259,6 +240,9 @@
           });
 
         if (error) throw error;
+
+        // Um novo login sempre pode redirecionar de novo.
+        forgetRedirects();
 
         await refresh();
 
@@ -320,6 +304,8 @@
           });
 
         if (error) throw error;
+
+        forgetRedirects();
 
         signingOut = false;
         await refresh();
