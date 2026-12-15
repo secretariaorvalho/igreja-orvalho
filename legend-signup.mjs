@@ -21,6 +21,45 @@ let revision = 0;
 let busy = false;
 let loginMode = false;
 let populating = false;
+let fromMember = null;
+
+try {
+  if (new URLSearchParams(location.search).get('via') === 'cadastro') {
+    const saved = JSON.parse(
+      sessionStorage.getItem('ibo-member-continuation') || 'null'
+    );
+
+    if (saved && saved.expires > Date.now()) fromMember = saved;
+  }
+} catch {
+  fromMember = null;
+}
+
+function prefillFromMember() {
+  if (!fromMember) return;
+
+  populating = true;
+
+  try {
+    const set = (name, value) => {
+      const input = request.elements[name];
+
+      if (input && !input.dataset.touched && !input.value && value) {
+        input.value = value;
+      }
+    };
+
+    set('full_name', fromMember.name);
+    set('phone', mobileMask(fromMember.phone || ''));
+    set('birth_date', fromMember.birth);
+  } finally {
+    populating = false;
+  }
+}
+
+if (fromMember?.email && signup.elements.email && !signup.elements.email.value) {
+  signup.elements.email.value = fromMember.email;
+}
 
 function say(message) {
   status.textContent = message;
@@ -226,6 +265,8 @@ async function check() {
 
     request.hidden = false;
 
+    if (!pending.data && !approved) prefillFromMember();
+
     if (pending.data) {
       say(
         'Seu cadastro foi enviado e aguarda ' +
@@ -426,6 +467,22 @@ request.onsubmit = e => {
       (await user())?.id !== u
     ) {
       throw Error('save');
+    }
+
+    if (fromMember) {
+      try {
+        await client.rpc('ibo_submit_member_link', {
+          p_name: fromMember.name,
+          p_birth: fromMember.birth,
+          p_phone: fromMember.phone
+        });
+      } catch {}
+
+      try {
+        sessionStorage.removeItem('ibo-member-continuation');
+      } catch {}
+
+      fromMember = null;
     }
 
     if (rev === revision) {
