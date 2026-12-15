@@ -88,3 +88,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/legend-independent-review-assertions.sql
           psql -v ON_ERROR_STOP=1 -f db/design-legend-statistics.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/activation-legend-features-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-registration-journey.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/registration-journey-assertions.sql

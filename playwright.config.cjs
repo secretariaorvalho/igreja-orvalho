@@ -1,1 +1,1 @@
-const {defineConfig}=require('@playwright/test');module.exports=defineConfig({testDir:'./tests',testMatch:'browser.spec.cjs',projects:[{name:'chromium',use:{browserName:'chromium'}},{name:'webkit',use:{browserName:'webkit'}}]});
+const {defineConfig}=require('@playwright/test');module.exports=defineConfig({testDir:'./tests',testMatch:['browser.spec.cjs','registration-journey.spec.cjs'],projects:[{name:'chromium',use:{browserName:'chromium'}},{name:'webkit',use:{browserName:'webkit'}}]});

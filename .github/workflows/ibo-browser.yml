@@ -23,4 +23,4 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium webkit
-      - run: npx playwright test tests/browser.spec.cjs --workers=1
+      - run: npx playwright test --workers=1
