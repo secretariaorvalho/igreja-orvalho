@@ -43,6 +43,7 @@ const noticeNames={admin_request:'Nova solicitação de acesso',admin_decision:'
 function render(rows,key,filtered=false){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
+ if(key==='notifications'){renderNotifications(rows);return;}
  if(key==='events'&&!filtered){agendaRows=rows;renderAgenda();return;}
  if(key==='tops'){renderTopList(sortServedTops(rows));return;}
  if(key==='prayer'){renderPrayer(rows);return;}
@@ -89,6 +90,29 @@ function render(rows,key,filtered=false){
    button.addEventListener('click',()=>mutate(button,()=>api.readNotification(row.id),'notifications'));item.append(button);
   }
   output.append(item);
+ }
+}
+
+
+async function manageNotes(action,id=null){const before=await client.auth.getUser();if(!before.data?.user?.id||before.error)throw Error();const result=await client.rpc('ibo_manage_my_notifications',{p_action:action,p_id:id});const after=await client.auth.getUser();if(result.error||result.data!==true||after.error||after.data?.user?.id!==before.data.user.id)throw Error();return true;}
+function renderNotifications(rows){
+ const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+ const action=(text,fn,cls)=>{const b=make('button',text,cls);b.type='button';b.onclick=()=>fn(b);return b;};
+ const toolbar=make('div','','notification-toolbar');const unread=rows.filter(n=>!n.read_at).length;toolbar.append(make('span',unread+' não lida'+(unread===1?'':'s'),'notification-count'));
+ const read=action('✓ Marcar todas como lidas',b=>mutate(b,()=>manageNotes('read_all'),'notifications'));read.disabled=!unread;
+ const clearAll=action('Limpar',b=>{if(confirm('Limpar todas as suas notificações? Os comunicados e eventos serão mantidos.'))mutate(b,()=>manageNotes('clear_all'),'notifications');});clearAll.disabled=!rows.length;toolbar.append(read,clearAll);output.append(toolbar);
+ if(!rows.length){output.append(make('p','Nenhuma notificação por aqui.'));return;}
+ for(const row of rows){
+ const item=make('article','','notification-card'+(!row.read_at?' unread':''));const head=make('div','','notification-head');const symbol=make('span',row.kind?.includes('event')?'▣':'◉','notification-symbol');symbol.setAttribute('aria-hidden','true');const body=make('div','','notification-copy');body.append(make('strong',noticeNames[row.kind]||'Notificação'),make('small',Number.isFinite(Date.parse(row.created_at))?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(row.created_at)):'—'));
+ const del=action('',b=>mutate(b,()=>manageNotes('dismiss',row.id),'notifications'),'notification-delete');del.setAttribute('aria-label','Excluir notificação');del.title='Excluir notificação';del.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';head.append(symbol,body,del);item.append(head);const actions=make('div','','notification-actions');
+    const targets={church_event:['church','events','Abrir agenda'],legend_event:['legend','events','Abrir agenda'],church_news:['church','announcements','Ver comunicados'],legend_news:['legend','announcements','Ver comunicados'],church_devotional:['church','devotionals','Ler devocionais'],legend_devotional:['legend','devotionals','Ler devocionais'],church_birthday:['church','memberBirthdays','Ver aniversariantes'],legend_birthday:['legend','legendBirthdays','Ver aniversariantes'],prayer_changed:['church','prayer','Abrir Rede de Oração']};
+   const target=targets[row.kind];
+   if(target){
+    const open=document.createElement('button');open.type='button';open.textContent=target[2];
+    open.onclick=async()=>{if(!authorized)return;const g=generation;open.disabled=true;try{if(!row.read_at){await api.readNotification(row.id);if(g!==generation||!authorized)return;const fresh=await api.notifications();if(g!==generation||!authorized)return;notificationBadge(fresh.filter(n=>!n.read_at).length);}if(target[0]!==audience){location.assign((target[0]==='legend'?'./area-legendario.html':'./area-membro.html')+'?section='+encodeURIComponent(target[1]));return;}const b=root.querySelector('[data-read="'+target[1]+'"]');if(b&&!b.disabled){b.click();}else{await load(target[1]);const h=welcomeTitle();if(h)h.textContent=target[2];}}catch{if(g===generation)status.textContent='Não foi possível abrir o conteúdo. Tente novamente.';}finally{if(open.isConnected)open.disabled=false;}};
+    actions.append(open);
+   }
+ if(!row.read_at)actions.append(action('Marcar como lida',b=>mutate(b,()=>api.readNotification(row.id),'notifications')));else actions.append(make('small','✓ Lida'));item.append(actions);output.append(item);
  }
 }
 
@@ -181,13 +205,13 @@ async function setupPushControl(){
  central.querySelector('[data-push-control]')?.remove();
  protectedMain.querySelector('[data-push-welcome]')?.remove();
  const wrap=document.createElement('div');wrap.dataset.pushControl='';wrap.style.cssText='margin-top:12px;display:grid;gap:6px';
- const b=document.createElement('button');b.type='button';b.className='action';b.textContent='Ativar notificações no celular';b.disabled=true;
+ const b=document.createElement('button');b.type='button';b.className='notification-switch';b.setAttribute('role','switch');b.setAttribute('aria-label','Notificações no celular');b.setAttribute('aria-checked','false');b.textContent='Notificações no celular';b.disabled=true;
  const msg=document.createElement('small');msg.setAttribute('role','status');wrap.append(b,msg);central.append(wrap);
  if(!supportsPush()){msg.textContent='No iPhone, abra o aplicativo instalado na Tela de Início.';return;}
  const result=await client.rpc('ibo_push_public_key');if(g!==pushGeneration||!authorized)return;
  if(result.error||!result.data){msg.textContent='Serviço de notificações indisponível.';return;}
  let active=await pushEnabled();if(g!==pushGeneration||!authorized)return;
- const welcome=document.createElement('section');welcome.dataset.pushWelcome='';welcome.className='member-card';welcome.style.cssText='margin:12px 0;padding:12px;display:grid;gap:8px';const intro=document.createElement('p');intro.textContent='Receba avisos de cultos e eventos mesmo com o aplicativo fechado.';const accept=document.createElement('button');accept.type='button';accept.className='action';accept.textContent='Permitir notificações';const later=document.createElement('button');later.type='button';later.className='action secondary';later.textContent='Agora não';welcome.append(intro,accept,later);const pref='ibo-push-optout';const optedOut=()=>{try{return localStorage.getItem(pref)==='1';}catch{return false;}};const remember=v=>{try{if(v)localStorage.setItem(pref,'1');else localStorage.removeItem(pref);}catch{}};const sync=()=>{b.textContent=active?'Desativar notificações no celular':'Ativar notificações no celular';b.disabled=false;accept.disabled=false;if(active||optedOut()||Notification.permission==='denied')welcome.remove();};sync();if(!active&&!optedOut()&&Notification.permission!=='denied'){const header=protectedMain.querySelector('.member-header');if(header)header.after(welcome);else protectedMain.prepend(welcome);}later.onclick=()=>{remember(true);welcome.remove();};accept.onclick=()=>{accept.disabled=true;b.click();};
+ const welcome=document.createElement('section');welcome.dataset.pushWelcome='';welcome.className='member-card';welcome.style.cssText='margin:12px 0;padding:12px;display:grid;gap:8px';const intro=document.createElement('p');intro.textContent='Receba avisos de cultos e eventos mesmo com o aplicativo fechado.';const accept=document.createElement('button');accept.type='button';accept.className='action';accept.textContent='Permitir notificações';const later=document.createElement('button');later.type='button';later.className='action secondary';later.textContent='Agora não';welcome.append(intro,accept,later);const pref='ibo-push-optout';const optedOut=()=>{try{return localStorage.getItem(pref)==='1';}catch{return false;}};const remember=v=>{try{if(v)localStorage.setItem(pref,'1');else localStorage.removeItem(pref);}catch{}};const sync=()=>{b.setAttribute('aria-checked',String(active));b.textContent='Notificações no celular';b.disabled=false;accept.disabled=false;if(active||optedOut()||Notification.permission==='denied')welcome.remove();};sync();if(!active&&!optedOut()&&Notification.permission!=='denied'){const header=protectedMain.querySelector('.member-header');if(header)header.after(welcome);else protectedMain.prepend(welcome);}later.onclick=()=>{remember(true);welcome.remove();};accept.onclick=()=>{accept.disabled=true;b.click();};
  b.onclick=async()=>{if(!authorized)return;b.disabled=true;try{if(active){await disablePush(client);active=false;remember(true);msg.textContent='Notificações desativadas neste dispositivo.';}else{await enablePush(client,result.data);active=true;remember(false);msg.textContent='Notificações ativadas neste dispositivo.';}}catch(e){msg.textContent='Não foi possível concluir. Confira a permissão de notificações nos Ajustes do celular e tente novamente.';intro.textContent=msg.textContent;}finally{if(g===pushGeneration&&authorized)sync();}};
 }
 let welcomeName='';
@@ -206,7 +230,7 @@ async function refreshPersonalHeader(current){
 async function load(key){
  if(!authorized||!readers[key])return;
  clear();const current=generation;status.textContent='Consultando...';
- try{const rows=await readers[key]();if(current!==generation)return;render(rows,key);if(key==='notifications')notificationBadge(rows.filter(n=>!n.read_at).length);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':rows.length?'Tudo pronto.':key==='member'?'Seu acesso ainda não está vinculado a um cadastro ativo. Solicite a vinculação à Secretaria.':'Ainda não há informações por aqui.';}
+ try{const rows=await readers[key]();if(current!==generation)return;render(rows,key);if(key==='notifications')notificationBadge(rows.filter(n=>!n.read_at).length);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':key==='notifications'?'':rows.length?'Tudo pronto.':key==='member'?'Seu acesso ainda não está vinculado a um cadastro ativo. Solicite a vinculação à Secretaria.':'Ainda não há informações por aqui.';}
  catch{if(current===generation){clear();status.textContent='Não foi possível consultar. Verifique sua sessão e autorização.';}}
 }
 async function mutate(button,action,key){
