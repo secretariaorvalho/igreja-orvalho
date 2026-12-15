@@ -1461,8 +1461,8 @@
                 }
                 msgVazia.textContent = '';
                 tbody.innerHTML = data.map(m => `
-                    <tr>
-                        <td class="col-nome" data-label="Nome"><span class="nome-clicavel" onclick="app.abrirMembro(${Number(m.id)})">${esc(m.nome)}</span></td>
+                    <tr style="cursor:pointer" onclick="if(!event.target.closest('button,a,input,select'))app.abrirMembro(${Number(m.id)})">
+                        <td class="col-nome" data-label="Nome"><button type="button" class="nome-clicavel" style="background:none;border:0;font:inherit;text-align:left;padding:8px 0" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">${esc(m.nome)}</button><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="botao botao-secundario botao-pequeno" onclick="event.stopPropagation();app.abrirMembro(${Number(m.id)})">Ver cadastro</button>${m.situacao === "Aguardando aprovação" && this.can("ma") ? `<button type="button" class="botao botao-primario botao-pequeno" onclick="event.stopPropagation();app.aprovarPorId(${Number(m.id)},this)">Aprovar cadastro</button>` : ""}</div></td>
                         <td data-label="Telefone">${esc(m.telefone) || '—'}</td>
                         <td data-label="Nascimento">${formatarData(m.data_nascimento)}</td>
                         <td data-label="Ministério">${esc(m.ministerio)}</td>
@@ -1876,15 +1876,35 @@
             },
 
             async aprovarCadastro() {
-                if (!this.membroEditando || !this.can('ma')) return;
-                const m = this.membroEditando;
-                const dados = { situacao: 'Ativo' };
-                if (m.ministerio_interesse && m.ministerio === 'Nenhum') dados.ministerio = m.ministerio_interesse;
-                const { error } = await db.from('membros').update(dados).eq('id', m.id);
-                if (error) { this.toast('Não foi possível aprovar o cadastro.', true); return; }
-                this.fecharModal();
-                this.toast(dados.ministerio ? `Cadastro aprovado. Vinculado ao ministério ${dados.ministerio}.` : 'Cadastro aprovado. A pessoa agora é membro Ativo.');
-                this.renderizarSecaoAtual();
+                if (!this.membroEditando) return;
+                await this.aprovarPorId(this.membroEditando.id, document.getElementById('btn-aprovar'));
+            },
+
+            async aprovarPorId(id, botao) {
+                if (!this.can('ma') || !this.can('mv') || this.aprovandoMembro) return;
+                this.aprovandoMembro = true;
+                if (botao) botao.disabled = true;
+                const ator = this.perfil?.id;
+                try {
+                    const {data:m,error:leitura} = await db.from('membros').select('id,nome,situacao,ministerio,ministerio_interesse').eq('id',id).is('excluido_em',null).maybeSingle();
+                    if(leitura || !m || m.situacao !== 'Aguardando aprovação') throw Error('Cadastro não está disponível para aprovação.');
+                    const ministerio = m.ministerio_interesse && m.ministerio === 'Nenhum' ? m.ministerio_interesse : null;
+                    if(!window.confirm('Aprovar o cadastro de '+m.nome+'?'+(ministerio?' Ministério: '+ministerio+'.':''))) return;
+                    const sessao = await db.auth.getUser();
+                    if(sessao.error || sessao.data?.user?.id !== ator || this.perfil?.id !== ator) throw Error('Sessão alterada. Entre novamente.');
+                    const dados = {situacao:'Ativo'};
+                    if(ministerio) dados.ministerio=ministerio;
+                    const {data,error} = await db.from('membros').update(dados).eq('id',id).eq('situacao','Aguardando aprovação').is('excluido_em',null).select('id,situacao').maybeSingle();
+                    if(error || !data || data.situacao !== 'Ativo') throw Error('A aprovação não foi confirmada. Confira suas permissões e atualize a lista.');
+                    if(this.membroEditando?.id === id) this.fecharModal();
+                    this.toast('Cadastro aprovado. A pessoa agora é membro Ativo.');
+                    this.renderizarSecaoAtual();
+                } catch(e) {
+                    this.toast(e.message || 'Não foi possível aprovar o cadastro.',true);
+                } finally {
+                    this.aprovandoMembro=false;
+                    if(botao) botao.disabled=false;
+                }
             },
 
             async renderVisitantes() {
@@ -2486,6 +2506,7 @@
             },
 
             async abrirMembro(id) {
+                try {
                 const { data: m, error } = await db.from('membros').select('*').eq('id', id).maybeSingle();
                 if (error || !m) { this.toast('Não foi possível abrir o cadastro.', true); return; }
                 if (!(await this.carregarListas())) return;
@@ -2531,7 +2552,8 @@
                 }
 
                 document.getElementById('modal-membro').classList.add('aberto');
-                this.carregarHistorico(id);
+                this.carregarHistorico(id).catch(()=>this.toast('Histórico indisponível.',true));
+                } catch(e) { this.toast('Não foi possível abrir a ficha. Atualize a página e tente novamente.',true); }
             },
 
             async carregarHistorico(id) {
