@@ -58,3 +58,26 @@ body.member-home .member-module svg,body.legend-page .member-module svg{grid-col
 body.member-home .member-module strong,body.legend-page .member-module strong{grid-column:2;grid-row:1;font-size:clamp(12px,3.4vw,16px);overflow-wrap:anywhere}
 body.member-home .member-module small,body.legend-page .member-module small{grid-column:1/-1;grid-row:2;margin:0;font-size:12px}
 .member-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.member-profile-grid div{min-width:0}.member-profile-grid dt{font-size:12px;color:#b0cbd6}.member-profile-grid dd{overflow-wrap:anywhere;margin:4px 0 0}.member-profile-grid .profile-wide{grid-column:1/-1}
+
+/* Personal notification center, shared across both area themes. */
+body.member-home,body.legend-page{--note-bg:#103747;--note-unread:#164b5e;--note-border:#43899d;--note-accent:#91e0eb;--note-muted:#b5d2dc}
+body.legend-page{--note-bg:#252220;--note-unread:#33261d;--note-border:#805538;--note-accent:#ffab63;--note-muted:#d1c1b2}
+.member-communication .member-communication-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.member-communication .member-communication-tabs button{min-width:0;padding:9px 5px;font-size:14px;background:transparent;border:1px solid var(--note-border);border-radius:9px;color:inherit}
+.member-communication .member-communication-tabs button[aria-pressed=true]{background:var(--note-unread);border-color:var(--note-accent)}
+.member-communication .notification-switch{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;color:inherit;padding:8px 0;text-align:left;font-size:14px}
+.notification-switch::after{content:'';width:38px;height:22px;border-radius:20px;flex:none;background:radial-gradient(circle at 11px 50%,#fff 0 7px,transparent 8px),#53636a}
+.notification-switch[aria-checked=true]::after{background:radial-gradient(circle at 27px 50%,#fff 0 7px,transparent 8px),var(--note-border)}
+[data-output] .notification-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 0 12px}
+[data-output] .notification-count{color:var(--note-muted);font-size:12px;margin-right:auto}
+[data-output] .notification-toolbar button,[data-output] .notification-actions button,[data-output] .notification-delete{background:none;border:0;color:var(--note-accent);font-size:13px;padding:6px 0;min-height:32px;cursor:pointer}
+[data-output] .notification-toolbar button:disabled{opacity:.45;cursor:default}
+[data-output] .notification-card{border:1px solid var(--note-border);border-radius:12px;background:var(--note-bg);padding:12px;margin:0 0 9px}
+[data-output] .notification-card.unread{background:var(--note-unread);border-color:var(--note-accent)}
+[data-output] .notification-head{display:flex;align-items:flex-start;gap:10px}
+[data-output] .notification-symbol{color:var(--note-accent);font-size:20px;line-height:1.2}
+[data-output] .notification-copy{display:grid;gap:3px;flex:1;min-width:0}
+[data-output] .notification-copy strong{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+[data-output] .notification-copy small,[data-output] .notification-actions small{color:var(--note-muted);font-size:12px}
+[data-output] .notification-delete{padding:2px 6px;min-width:32px}
+[data-output] .notification-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding-left:29px}

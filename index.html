@@ -411,7 +411,16 @@
         .usuario-form {display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--cor-borda);}
         .usuario-form .select-filtro {width:100%;min-width:0;}
         .usuario-acoes {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
-    </style>
+    
+        .usuario-card {padding:8px 10px;}
+        .usuario-identidade {gap:1px;line-height:1.3;}
+        .usuario-resumo {gap:8px;}
+        .usuario-card .usuario-editar,.usuario-card .usuario-excluir {display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:8px;border:1px solid var(--cor-borda);background:transparent;cursor:pointer;}
+        .usuario-card .usuario-excluir {color:#f08b8b;margin-left:4px;}
+        .usuario-card .usuario-editar:focus-visible,.usuario-card .usuario-excluir:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+        .usuarios-toolbar input[type=search]{appearance:none;background:var(--cor-card);border:1px solid var(--cor-borda);border-radius:8px;color:inherit;}
+
+</style>
 <link rel="stylesheet" href="./gestao-theme.css">
 <link rel="stylesheet" href="./area-switch.css">
     <link rel="manifest" href="./manifest.webmanifest">
@@ -1330,6 +1339,7 @@
                 if ((secao === 'usuarios' || secao === 'acessos') && (!this.perfil || this.perfil.papel !== 'admin')) return;
                 if (exigencia[secao] && !this.can(exigencia[secao])) return;
                 this.secaoAtual = secao;
+                const novoGlobal=document.getElementById('btn-novo-cadastro');if(novoGlobal)novoGlobal.hidden=secao==='usuarios'||!(this.can('mc')||this.can('ve'));
                 document.querySelectorAll('.abas').forEach(aba => aba.classList.remove('ativa'));
                 document.getElementById(secao).classList.add('ativa');
                 document.querySelectorAll('[data-secao]').forEach(i => {
@@ -1695,6 +1705,7 @@
                             <button type="button" class="usuario-editar" aria-label="Editar ${esc(u.nome || u.email)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
                             </button>
+                            ${!euMesmo && this.perfil.tier === 'general' ? `<button type="button" class="usuario-excluir" aria-label="Excluir ${esc(u.nome || u.email)}" onclick="app.excluirAcessoUsuario('${id}',this)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>` : ''}
                         </div>
                         <div id="editar-${id}" class="usuario-form" hidden>
                             <label for="nome-${id}">Nome</label>
@@ -1799,6 +1810,23 @@
             },
 
             // ---------- Ações de usuários e lixeira ----------
+            async excluirAcessoUsuario(userId, botao) {
+                if(this.perfil?.tier!=='general'||userId===this.perfil.id||botao.disabled)return;
+                const alvo=(this.usuariosCarregados||[]).find(u=>u.user_id===userId);
+                if(!alvo)return;
+                if(!confirm('Excluir o acesso de '+(alvo.nome||alvo.email||'este usuário')+'? O usuário perderá o acesso. O cadastro de membro ou Legendário será preservado.'))return;
+                botao.disabled=true;
+                const ator=this.perfil.id;
+                try {
+                    const {data:session,error:authError}=await db.auth.getUser();
+                    if(authError||session?.user?.id!==ator||this.perfil?.id!==ator)throw Error();
+                    const {data,error}=await db.rpc('ibo_remove_user_access',{p_target:userId});
+                    if(error||data!==true)throw Error();
+                    if(this.perfil?.id===ator){this.toast('Acesso excluído.');await this.renderUsuarios();}
+                } catch {if(this.perfil?.id===ator)this.toast('Não foi possível excluir o acesso. Verifique as permissões e solicitações pendentes.',true);}
+                finally{if(botao.isConnected)botao.disabled=false;}
+            },
+
             async salvarUsuario(userId, euMesmo) {
                 const nome = document.getElementById(`nome-${userId}`).value.trim();
                 if (nome.length > 120) { this.toast('O nome pode ter no máximo 120 caracteres.', true); return; }
