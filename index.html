@@ -420,6 +420,7 @@
         .usuario-card .usuario-editar:focus-visible,.usuario-card .usuario-excluir:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
         .usuarios-toolbar input[type=search]{appearance:none;background:var(--cor-card);border:1px solid var(--cor-borda);border-radius:8px;color:inherit;}
 
+ .central-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.central-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #528597;border-radius:12px;min-width:0}.central-card strong{font-size:1.5rem;color:#ffb773}.central-card a,.central-card button{margin:0;white-space:normal;text-align:center}@media(max-width:360px){.central-cards{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="./gestao-theme.css">
 <link rel="stylesheet" href="./area-switch.css">
@@ -524,6 +525,7 @@
             <div class="area-conteudo" id="area-conteudo">
                 <!-- Painel -->
                 <div id="painel" class="abas ativa">
+<section id="central-resumo" class="secao-lista" hidden><h2>Solicitações pendentes</h2><p id="central-total" role="status"></p><div id="central-cards" class="central-cards"></div><button class="botao botao-secundario" onclick="app.renderSolicitacoes()">Atualizar solicitações</button></section>
                     <div class="aviso-aprovacao" id="aviso-pedidos-min" hidden>
                         <span id="aviso-pedidos-min-texto"></span>
                         <button class="botao botao-pequeno botao-primario" onclick="app.mudarSecao('ministerios')">Ver pedidos</button>
@@ -1423,7 +1425,37 @@
                 return `<span class="${cls}">${esc(situacao)}</span>`;
             },
 
+            async renderSolicitacoes() {
+                const section=document.getElementById('central-resumo'), total=document.getElementById('central-total'), cards=document.getElementById('central-cards');
+                const token=this.centralToken=(this.centralToken||0)+1, ator=this.perfil?.id;
+                section.hidden=true;cards.replaceChildren();
+                if(!ator)return;
+                const admin=['general','admin'].includes(this.perfil?.tier), jobs=[];
+                if(admin)jobs.push(['Novos usuários',db.from('perfis').select('user_id',{count:'exact',head:true}).eq('papel','pendente'),()=>{document.getElementById('filtro-funcao-usuarios').value='pendente';this.mudarSecao('usuarios');}]);
+                if(admin||(this.perfil?.papel==='secretaria'&&this.can('ma')&&this.can('mv')))jobs.push(['Vínculos de membros',db.rpc('ibo_pending_member_links'),'./member-link-management.html']);
+                if(admin)jobs.push(['Legendários',db.rpc('ibo_legend_pending'),'./legend-management.html']);
+                if(this.can('ma')&&this.can('mv'))jobs.push(['Cadastros de membros',db.from('membros').select('id',{count:'exact',head:true}).is('excluido_em',null).eq('situacao','Aguardando aprovação'),()=>this.verAguardando()]);
+                if(this.can('nd')&&this.can('nv'))jobs.push(['Alterações de ministérios',db.from('ministerio_pedidos').select('id',{count:'exact',head:true}).eq('status','pendente'),()=>this.mudarSecao('ministerios')]);
+                if(!jobs.length)return;
+                section.hidden=false;total.textContent='Consultando solicitações...';
+                const results=await Promise.allSettled(jobs.map(j=>j[1]));
+                if(token!==this.centralToken||ator!==this.perfil?.id)return;
+                let sum=0, incomplete=false;
+                jobs.forEach((j,i)=>{
+                    const r=results[i].status==='fulfilled'?results[i].value:null;
+                    const n=r&&!r.error?(Array.isArray(r.data)?r.data.length:r.count):null;
+                    if(!Number.isInteger(n))incomplete=true;else sum+=n;
+                    const card=document.createElement('article');card.className='central-card';
+                    const number=document.createElement('strong');number.textContent=Number.isInteger(n)?String(n):'—';
+                    const label=document.createElement('span');label.textContent=j[0];
+                    const action=document.createElement(typeof j[2]==='string'?'a':'button');action.className='botao botao-secundario botao-pequeno';action.textContent='Analisar';
+                    if(typeof j[2]==='string')action.href=j[2];else{action.type='button';action.onclick=j[2];}
+                    card.append(number,label,action);cards.append(card);
+                });
+                total.textContent=(incomplete?'Pelo menos ':'')+sum+' pendência(s) nas filas'+(incomplete?' · Algumas filas indisponíveis.':'')+'.';
+            },
             async renderPainel() {
+                this.renderSolicitacoes();
                 const [resumo, recentes] = await Promise.all([
                     db.rpc('resumo_painel'),
                     db.from('membros').select('*').is('excluido_em', null)
@@ -1714,6 +1746,7 @@
                             <select class="select-filtro" id="papel-${id}" ${euMesmo || u.papel === 'admin' ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${id}')">
                                 ${Object.keys(ROTULOS_PAPEL).filter(p=>p!=='admin'||u.papel==='admin').map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${papel === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
                             </select>
+                            ${!euMesmo && u.papel !== 'admin' ? `<div class="descricao" style="margin:8px 0"><strong>Outras funções</strong><p>Membro e lideranças dependem de vínculo cadastral aprovado.</p><a class="botao botao-secundario botao-pequeno" href="./member-link-management.html">Membro — conferir vínculo</a><button type="button" class="botao botao-secundario botao-pequeno" onclick="app.mudarSecao('celulas')">Líder / vice-líder de célula</button><button type="button" class="botao botao-secundario botao-pequeno" onclick="app.mudarSecao('ministerios')">Líder / vice-líder de departamento</button></div>` : ''}
                             <select class="select-filtro" id="cel-${id}" aria-label="Célula" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
                                 <option value="">Escolha a célula</option>
                                 ${(this.listaCelulas || []).map(c => `<option value="${Number(c.id)}"${Number(u.celula_id) === Number(c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}
