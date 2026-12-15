@@ -747,7 +747,7 @@
                                 <option value="secretaria">Secretaria</option>
                                 <option value="jornada">Jornada</option>
                                 <option value="lider">Líder</option>
-                                <option value="pendente">Sem acesso administrativo</option>
+                                <option value="pendente">Membro — sem acesso administrativo</option>
                             </select>
                         </div>
                         <p class="descricao" id="total-usuarios" aria-live="polite"></p>
@@ -1104,7 +1104,7 @@
             ['Ministérios', [['nv', 'Ver'], ['np', 'Pedir alteração (com aprovação)'], ['nd', 'Alterar direto e aprovar pedidos']]],
             ['Outros', [['ev', 'Estatísticas'], ['lx', 'Lixeira (ver e restaurar)']]]
         ];
-        const ROTULOS_PAPEL = { admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder', pendente: 'Sem acesso (pendente)' };
+        const ROTULOS_PAPEL = { admin: 'Administrador', secretaria: 'Secretaria', jornada: 'Jornada', lider: 'Líder de Célula', pendente: 'Membro' };
 
         // Escapa texto antes de inserir em HTML (os dados do formulário público não são confiáveis)
         function esc(valor) {
@@ -1735,8 +1735,8 @@
                         <div class="usuario-resumo">
                             <div class="usuario-identidade">
                                 <strong>${esc(u.nome || u.email || 'Sem nome')}${euMesmo ? ' <small>(você)</small>' : ''}</strong>
-                                <span class="usuario-funcao">${esc(titulo)}</span>
-                                <span class="usuario-email">${esc(u.email)}</span>
+                                <span class="usuario-funcao">${esc(titulo)}</span>${u.papel === 'pendente' ? '<span class="descricao">Sem acesso administrativo · situação cadastral a consultar</span>' : ''}
+                                ${u.nome && u.nome.trim().toLowerCase() !== String(u.email || '').trim().toLowerCase() ? `<span class="usuario-email">${esc(u.email)}</span>` : ''}
                             </div>
                             <button type="button" class="usuario-editar" aria-label="Editar ${esc(u.nome || u.email)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
