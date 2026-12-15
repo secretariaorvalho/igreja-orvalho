@@ -400,6 +400,17 @@
           .usuarios-toolbar > input, .usuarios-toolbar > select, .usuarios-toolbar > .botao { font-size:13px; padding:0 6px; }
           .usuarios-toolbar > input, .usuarios-toolbar > select { font-size:16px; }
         }
+            .usuarios-cards {display:grid;gap:8px;}
+        .usuario-card {border:1px solid var(--cor-borda);border-radius:12px;padding:12px;background:var(--cor-card);}
+        .usuario-resumo {display:flex;align-items:center;gap:10px;}
+        .usuario-identidade {display:grid;gap:3px;flex:1;min-width:0;}
+        .usuario-identidade strong {font-size:15px;color:var(--cor-branco);overflow-wrap:anywhere;}
+        .usuario-identidade small,.usuario-email {font-size:12px;color:var(--cor-texto-luz);overflow-wrap:anywhere;}
+        .usuario-funcao {font-size:13px;color:var(--cor-accent);}
+        .usuario-editar {display:grid;place-items:center;flex:0 0 44px;height:44px;background:transparent;border:1px solid var(--cor-borda);border-radius:9px;color:var(--cor-accent);cursor:pointer;}
+        .usuario-form {display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--cor-borda);}
+        .usuario-form .select-filtro {width:100%;min-width:0;}
+        .usuario-acoes {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
     </style>
 <link rel="stylesheet" href="./gestao-theme.css">
 <link rel="stylesheet" href="./area-switch.css">
@@ -729,14 +740,7 @@
                             </select>
                         </div>
                         <p class="descricao" id="total-usuarios" aria-live="polite"></p>
-                        <div class="tabela-container">
-                            <table>
-                                <thead>
-                                    <tr><th>Nome</th><th>E-mail</th><th>Acesso</th><th>Ações</th></tr>
-                                </thead>
-                                <tbody id="tabela-usuarios"></tbody>
-                            </table>
-                        </div>
+                        <div id="tabela-usuarios" class="usuarios-cards"></div>
                         <div id="mensagem-vazia-usuarios" class="mensagem-vazia"></div>
                     </div>
                 </div>
@@ -1677,26 +1681,48 @@
                 msgVazia.textContent = '';
                 tbody.innerHTML = data.map(u => {
                     const euMesmo = u.user_id === this.perfil.id;
+                    const id = esc(u.user_id);
+                    const papel = funcao(u);
+                    const titulo = papel === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[u.papel] || u.papel;
                     return `
-                    <tr>
-                        <td class="col-nome" data-label="Nome">
-                            <input type="text" class="select-filtro" id="nome-${esc(u.user_id)}" value="${esc(u.nome)}" maxlength="120" placeholder="Sem nome">
-                        </td>
-                        <td data-label="E-mail">${esc(u.email)}${euMesmo ? ' (você)' : ''}</td>
-                        <td data-label="Acesso">
-                            <select class="select-filtro" id="papel-${esc(u.user_id)}" ${euMesmo ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${esc(u.user_id)}')">
-                                ${Object.keys(ROTULOS_PAPEL).map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${euMesmo && this.perfil.tier === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
+                    <article class="usuario-card">
+                        <div class="usuario-resumo">
+                            <div class="usuario-identidade">
+                                <strong>${esc(u.nome || u.email || 'Sem nome')}${euMesmo ? ' <small>(você)</small>' : ''}</strong>
+                                <span class="usuario-funcao">${esc(titulo)}</span>
+                                <span class="usuario-email">${esc(u.email)}</span>
+                            </div>
+                            <button type="button" class="usuario-editar" aria-label="Editar ${esc(u.nome || u.email)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
+                            </button>
+                        </div>
+                        <div id="editar-${id}" class="usuario-form" hidden>
+                            <label for="nome-${id}">Nome</label>
+                            <input type="text" class="select-filtro" id="nome-${id}" value="${esc(u.nome)}" maxlength="120" placeholder="Sem nome">
+                            <label for="papel-${id}">Função</label>
+                            <select class="select-filtro" id="papel-${id}" ${euMesmo || u.papel === 'admin' ? 'disabled' : ''} onchange="app.alternarCelulaUsuario('${id}')">
+                                ${Object.keys(ROTULOS_PAPEL).filter(p=>p!=='admin'||u.papel==='admin').map(p => `<option value="${p}"${p === u.papel ? ' selected' : ''}>${papel === 'general' && p === 'admin' ? 'Administrador geral' : ROTULOS_PAPEL[p]}</option>`).join('')}
                             </select>
-                            <select class="select-filtro" id="cel-${esc(u.user_id)}" style="margin-top:6px" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
+                            <select class="select-filtro" id="cel-${id}" aria-label="Célula" ${u.papel === 'lider' ? '' : 'hidden'} ${euMesmo ? 'disabled' : ''}>
                                 <option value="">Escolha a célula</option>
                                 ${(this.listaCelulas || []).map(c => `<option value="${Number(c.id)}"${Number(u.celula_id) === Number(c.id) ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}
                             </select>
-                        </td>
-                        <td data-label="Ações">
-                            <button class="botao botao-primario botao-pequeno" onclick="app.salvarUsuario('${esc(u.user_id)}', ${euMesmo})">Salvar</button>
-                        </td>
-                    </tr>`;
+                            <div class="usuario-acoes">
+                                <button type="button" class="botao botao-secundario botao-pequeno" onclick="app.filtrarUsuarios()">Cancelar</button>
+                                <button type="button" class="botao botao-primario botao-pequeno" onclick="app.salvarUsuario('${id}', ${euMesmo || u.papel === 'admin'})">Salvar</button>
+                            </div>
+                        </div>
+                    </article>`;
                 }).join('');
+            },
+
+            editarUsuario(id, botao) {
+                const painel = document.getElementById('editar-'+id);
+                if (!painel) return;
+                const abrir = painel.hidden;
+                painel.hidden = !abrir;
+                botao.setAttribute('aria-expanded', String(abrir));
+                if (abrir) painel.querySelector('input')?.focus();
             },
 
             // ---------- Acessos (administrador) ----------
@@ -1785,7 +1811,7 @@
                 }
                 const { error } = await db.from('perfis').update(dados).eq('user_id', userId);
                 if (error) { this.toast('Não foi possível salvar o usuário.', true); return; }
-                if (euMesmo) {
+                if (userId === this.perfil.id) {
                     this.perfil.nome = dados.nome;
                     document.getElementById('menu-rodape').textContent =
                         `${dados.nome ? dados.nome + ' · ' : ''}${this.perfil.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[this.perfil.papel]}`;
