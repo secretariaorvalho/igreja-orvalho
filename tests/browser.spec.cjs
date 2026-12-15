@@ -40,7 +40,9 @@ test('Legendarios ministry leader can use direct registration and role catalog',
  await page.goto('http://127.0.0.1:8765/legend-management.html');
  await expect(page.locator('#management')).toBeHidden();
  await expect(page.getByRole('heading',{name:'Cadastro direto de Legendários'})).toBeVisible();
+ await page.getByRole('button',{name:'Funções',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Funções dos Legendários'})).toBeVisible();
+ await page.getByRole('button',{name:'Cadastros',exact:true}).click();
  await page.getByRole('button',{name:'+ Novo Legendário'}).click();
  await page.locator('[name=full_name]').fill('Legendário Teste');
  await page.locator('[name=lgnd_number]').fill('LGND-TEST-001');
@@ -54,6 +56,7 @@ test('Legendarios ministry leader can use direct registration and role catalog',
  await page.getByRole('button',{name:'Salvar cadastro'}).click();
  await expect(page.locator('#status')).toContainText('Cadastro salvo.');
  await expect(page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Cadastro direto de Legendários'})}).locator('article.request')).toContainText('Legendário Teste');
+ await page.getByRole('button',{name:'Funções',exact:true}).click();
  await page.getByPlaceholder('Nome da função').fill('Apoio');
  await page.getByRole('button',{name:'Adicionar função'}).click();
  await expect(page.locator('#status')).toContainText('Função salva.');
