@@ -13,11 +13,15 @@ const el = id => document.getElementById(id);
 
 const status = el('status');
 const signup = el('signup');
+const login = el('login');
 const request = el('request');
+const accountSwitch = el('account-switch');
 
 let owner = null;
 let revision = 0;
 let busy = false;
+let loginMode = false;
+let populating = false;
 let continuation = null;
 
 try {
@@ -42,21 +46,70 @@ function show(message) {
   status.textContent = message;
 }
 
+function hideForms() {
+  signup.hidden = true;
+  login.hidden = true;
+  request.hidden = true;
+  accountSwitch.hidden = true;
+}
+
+function accountForms() {
+  request.hidden = true;
+  signup.hidden = loginMode;
+  login.hidden = !loginMode;
+  accountSwitch.hidden = false;
+
+  accountSwitch.textContent = loginMode
+    ? 'Ainda não tenho conta. Cadastrar'
+    : 'Já tenho conta. Entrar';
+}
+
+accountSwitch.addEventListener('click', () => {
+  if (busy) return;
+
+  loginMode = !loginMode;
+
+  signup.reset();
+  login.reset();
+
+  accountForms();
+});
+
+// Campos que a pessoa já digitou nunca são sobrescritos.
+request.addEventListener('input', e => {
+  if (!populating && e.target?.name) {
+    e.target.dataset.touched = '1';
+  }
+});
+
+request.addEventListener('reset', () => {
+  for (const input of request.elements) {
+    delete input.dataset.touched;
+  }
+});
+
 function prefill(form, keys) {
   if (!continuation) return;
 
-  for (const key of keys) {
-    const input = form.elements.namedItem(key);
+  populating = true;
 
-    if (
-      input &&
-      !input.value &&
-      typeof continuation[key] === 'string'
-    ) {
-      input.value = key === 'phone'
-        ? mobileMask(continuation[key])
-        : continuation[key];
+  try {
+    for (const key of keys) {
+      const input = form.elements.namedItem(key);
+
+      if (
+        input &&
+        !input.value &&
+        !input.dataset.touched &&
+        typeof continuation[key] === 'string'
+      ) {
+        input.value = key === 'phone'
+          ? mobileMask(continuation[key])
+          : continuation[key];
+      }
     }
+  } finally {
+    populating = false;
   }
 }
 
@@ -78,32 +131,10 @@ async function user() {
     : result.data?.user;
 }
 
-async function saveJourney(u) {
-  if (
-    u.user_metadata?.registration_journey
-      === 'membro'
-  ) {
-    return;
-  }
-
-  const result = await client.auth.updateUser({
-    data: {
-      registration_journey: 'membro'
-    }
-  });
-
-  if (result.error) {
-    console.warn(
-      'Não foi possível registrar a jornada.'
-    );
-  }
-}
-
 async function check() {
   const rev = ++revision;
 
-  signup.hidden = true;
-  request.hidden = true;
+  hideForms();
 
   show('Verificando seu cadastro...');
 
@@ -119,33 +150,21 @@ async function check() {
 
       request.reset();
 
-      signup.hidden = false;
+      accountForms();
 
       prefill(signup, ['email']);
 
       show(
         'Crie sua conta ou entre com uma ' +
-        'conta existente pelo portal.'
+        'conta existente.'
       );
 
       return;
     }
 
-    if (!u.email_confirmed_at) {
-      owner = null;
-
-      show(
-        'Seu acesso ainda não está liberado. ' +
-        'Procure a Secretaria.'
-      );
-
-      return;
-    }
-
-    const [access, link] = await Promise.all([
-      client.rpc('ibo_my_access_tier'),
-      client.rpc('ibo_member_link_status')
-    ]);
+    // Garante a conta de acesso e informa a situação cadastral.
+    const registration =
+      await client.rpc('ibo_registration_state');
 
     if (
       rev !== revision ||
@@ -155,11 +174,23 @@ async function check() {
     }
 
     if (
-      access.error ||
-      !access.data ||
-      link.error
+      registration.error ||
+      !registration.data
     ) {
       throw Error('access');
+    }
+
+    const state = registration.data;
+
+    if (state.blocked) {
+      owner = null;
+
+      show(
+        'Seu acesso está indisponível. ' +
+        'Procure a Secretaria.'
+      );
+
+      return;
     }
 
     if (owner !== u.id) {
@@ -168,7 +199,7 @@ async function check() {
 
     owner = u.id;
 
-    if (link.data === 'linked') {
+    if (state.member_linked) {
       finishContinuation();
 
       show(
@@ -179,7 +210,7 @@ async function check() {
       return;
     }
 
-    if (link.data === 'pending') {
+    if (state.member_pending) {
       finishContinuation();
 
       show(
@@ -190,7 +221,13 @@ async function check() {
       return;
     }
 
-    await saveJourney(u);
+    if (state.journey !== 'membro') {
+      // Apenas orienta a retomada do cadastro; não concede acesso.
+      await client.rpc(
+        'ibo_set_registration_journey',
+        { p_journey: 'membro' }
+      );
+    }
 
     if (
       rev !== revision ||
@@ -284,10 +321,17 @@ signup.addEventListener(
         if (
           result.error.code === 'user_already_exists'
         ) {
+          loginMode = true;
+
+          signup.reset();
+
+          login.elements.login_email.value = email;
+
+          accountForms();
+
           show(
             'Este e-mail já possui uma conta. ' +
-            'Entre pelo portal para continuar ' +
-            'seu cadastro.'
+            'Entre para continuar seu cadastro.'
           );
 
           return;
@@ -300,10 +344,17 @@ signup.addEventListener(
 
       if (result.data?.session) {
         await check();
+
       } else {
+        loginMode = true;
+
+        login.elements.login_email.value = email;
+
+        accountForms();
+
         show(
-          'Entre pelo portal com seu e-mail ' +
-          'e senha para continuar o cadastro.'
+          'Entre com seu e-mail e senha ' +
+          'para continuar o cadastro.'
         );
       }
 
@@ -311,6 +362,60 @@ signup.addEventListener(
       show(
         'Não foi possível concluir a criação ' +
         'da conta. Confira os dados e tente novamente.'
+      );
+
+    } finally {
+      busy = false;
+      button.disabled = false;
+    }
+  }
+);
+
+login.addEventListener(
+  'submit',
+  async e => {
+    e.preventDefault();
+
+    if (busy || !client) return;
+
+    const d = new FormData(login);
+
+    busy = true;
+
+    const button =
+      login.querySelector('[type=submit]');
+
+    button.disabled = true;
+
+    show('Entrando na sua conta...');
+
+    try {
+      const result =
+        await client.auth.signInWithPassword({
+          email: String(d.get('login_email')).trim(),
+          password: String(d.get('login_password'))
+        });
+
+      if (result.error) {
+        show(
+          result.error.code === 'email_not_confirmed'
+            ? 'Seu e-mail ainda não foi confirmado. ' +
+              'Procure a Secretaria.'
+            : 'E-mail ou senha incorretos. ' +
+              'Confira os dados e tente novamente.'
+        );
+
+        return;
+      }
+
+      login.reset();
+
+      await check();
+
+    } catch {
+      show(
+        'Não foi possível entrar. ' +
+        'Tente novamente.'
       );
 
     } finally {
@@ -420,6 +525,7 @@ client?.auth.onAuthStateChange(event => {
     owner = null;
 
     signup.reset();
+    login.reset();
     request.reset();
 
     setTimeout(check, 0);
@@ -455,6 +561,7 @@ window.addEventListener(
     owner = null;
 
     signup.reset();
+    login.reset();
     request.reset();
 
     request.hidden = true;
