@@ -244,10 +244,25 @@ async function check() {
       'phone'
     ]);
 
+    let rejection = null;
+
+    try {
+      const rr = await client.rpc('ibo_my_rejection');
+      rejection = rr.error ? null : rr.data;
+    } catch {
+      rejection = null;
+    }
+
+    if (rev !== revision) return;
+
     show(
-      'Sua conta está criada. ' +
-      'Preencha seus dados para concluir ' +
-      'a solicitação de cadastro.'
+      rejection?.kind === 'member_link' && rejection.reason
+        ? 'Seu cadastro não foi aprovado. Motivo: ' +
+          String(rejection.reason) +
+          '. Corrija os dados e envie novamente.'
+        : 'Sua conta está criada. ' +
+          'Preencha seus dados para concluir ' +
+          'a solicitação de cadastro.'
     );
 
   } catch {
