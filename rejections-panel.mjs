@@ -1,6 +1,6 @@
 // Rejeição de solicitações: botão "Rejeitar" (com motivo) e lista de rejeitados com "Reabrir".
 // Toda a autorização é feita no banco; este módulo só conduz a tela.
-export function createRejections({call,kind,container,isCurrent,reload,setStatus}){
+export function createRejections({call,kind,container,isCurrent,reload,setStatus,onCount}){
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);if(cls)n.className=cls;return n;};
  const fmt=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
  let busy=false;
@@ -12,7 +12,7 @@ export function createRejections({call,kind,container,isCurrent,reload,setStatus
   const rows=await call('ibo_list_rejections');
   if(!isCurrent())return;
   list.replaceChildren();
-  const mine=Array.isArray(rows)?rows.filter(r=>r.kind===kind):[];
+  const mine=Array.isArray(rows)?rows.filter(r=>r.kind===kind):[];if(onCount)onCount(mine.length);
   for(const r of mine){
    const card=node('article',null,'request');
    card.append(node('h3',r.full_name),node('p','Motivo: '+r.reason),node('p','Rejeitado em '+fmt(r.rejected_at)));
