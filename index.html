@@ -417,6 +417,8 @@
         .usuario-resumo {gap:8px;}
         .usuario-card .usuario-editar,.usuario-card .usuario-excluir {display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:8px;border:1px solid var(--cor-borda);background:transparent;cursor:pointer;}
         .usuario-card .usuario-excluir {color:#f08b8b;margin-left:4px;}
+        .usuario-card .usuario-chave {display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:8px;border:1px solid var(--cor-borda);background:transparent;cursor:pointer;color:inherit;margin-left:4px;}
+        .usuario-card .usuario-chave:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
         .usuario-card .usuario-editar:focus-visible,.usuario-card .usuario-excluir:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
         .usuarios-toolbar input[type=search]{appearance:none;background:var(--cor-card);border:1px solid var(--cor-borda);border-radius:8px;color:inherit;}
 
@@ -811,6 +813,29 @@
         <button data-secao="mais"><span class="ico">⋯</span>Mais</button>
     </nav>
 
+
+    <!-- Redefinir senha (administrador) -->
+    <div class="modal" id="modal-senha">
+        <div class="modal-conteudo">
+            <div class="modal-header">
+                <h2>Redefinir senha</h2>
+                <button type="button" class="botao botao-secundario botao-pequeno" aria-label="Fechar" onclick="app.fecharRedefinirSenha()">×</button>
+            </div>
+            <form id="form-senha" novalidate autocomplete="off" onsubmit="app.redefinirSenha(event)">
+                <p><strong id="senha-nome"></strong><br><span id="senha-email" class="descricao"></span></p>
+                <label for="senha-temporaria">Senha temporária</label>
+                <input type="password" id="senha-temporaria" minlength="8" maxlength="72" autocomplete="new-password" required>
+                <label for="senha-confirmacao">Confirmar senha temporária</label>
+                <input type="password" id="senha-confirmacao" minlength="8" maxlength="72" autocomplete="new-password" required>
+                <p class="descricao">A pessoa terá de trocar esta senha no próximo acesso. As sessões abertas serão encerradas.</p>
+                <p id="senha-erro" class="descricao" role="alert" style="color:#f08b8b"></p>
+                <div class="usuario-acoes">
+                    <button type="button" class="botao botao-secundario" onclick="app.fecharRedefinirSenha()">Cancelar</button>
+                    <button type="submit" class="botao botao-primario" id="btn-redefinir-senha">Redefinir senha</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Novo usuário (administrador) -->
     <div class="modal" id="modal-usuario">
@@ -1442,7 +1467,7 @@
                 section.hidden=true;cards.replaceChildren();
                 if(!ator)return;
                 const admin=['general','admin'].includes(this.perfil?.tier), jobs=[];
-                if(admin)jobs.push(['Novos usuários',db.from('perfis').select('user_id',{count:'exact',head:true}).eq('papel','pendente'),()=>{document.getElementById('filtro-funcao-usuarios').value='pendente';this.mudarSecao('usuarios');}]);
+                if(admin)jobs.push(['Novos usuários',db.rpc('ibo_pending_new_users_count'),()=>{document.getElementById('filtro-funcao-usuarios').value='';document.getElementById('filtro-situacao-usuarios').value='pending';this.mudarSecao('usuarios');}]);
                 if(admin||(this.perfil?.papel==='secretaria'&&this.can('ma')&&this.can('mv')))jobs.push(['Vínculos de membros',db.rpc('ibo_pending_member_links'),'./member-link-management.html']);
                 if(admin)jobs.push(['Legendários',db.rpc('ibo_legend_pending'),'./legend-management.html']);
                 if(this.can('ma')&&this.can('mv'))jobs.push(['Cadastros de membros',db.from('membros').select('id',{count:'exact',head:true}).is('excluido_em',null).eq('situacao','Aguardando aprovação'),()=>this.verAguardando()]);
@@ -1454,20 +1479,20 @@
                 let sum=0, incomplete=false;
                 jobs.forEach((j,i)=>{
                     const r=results[i].status==='fulfilled'?results[i].value:null;
-                    const n=r&&!r.error?(Array.isArray(r.data)?r.data.length:r.count):null;
-                    if(!Number.isInteger(n))incomplete=true;else sum+=n;
+                    const n=r&&!r.error?(Array.isArray(r.data)?r.data.length:(Number.isInteger(r.data)?r.data:r.count)):null;
+                    if(!Number.isInteger(n))incomplete=true;else if(j[0]!=='Novos usuários')sum+=n;
                     const card=document.createElement(typeof j[2]==='string'?'a':'button');card.className='central-card';card.dataset.pending=String(n>0);
                     if(typeof j[2]==='string')card.href=j[2];else{card.type='button';card.onclick=j[2];}
                     const symbols={'Novos usuários':'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6','Vínculos de membros':'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2','Legendários':'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z','Cadastros de membros':'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12h8M8 16h8','Alterações de ministérios':'M3 21h18M5 21V9l7-6 7 6v12M9 21v-7h6v7'};
                     function glyph(path,cls){const wrap=document.createElement('span');wrap.className=cls;wrap.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const [k,v] of Object.entries({width:'20',height:'20',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(k,v);const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',path);svg.append(p);wrap.append(svg);return wrap;}
                     const number=document.createElement('strong');number.textContent=Number.isInteger(n)?String(n):'—';
                     const label=document.createElement('span');label.className='central-label';label.textContent=j[0];
-                    const detail=document.createElement('span');detail.className='central-detail';detail.textContent='Analisar';label.append(detail);
+                    const detail=document.createElement('span');detail.className='central-detail';detail.textContent=j[0]==='Novos usuários'?'Pessoas com cadastro enviado':'Analisar';label.append(detail);
                     const end=document.createElement('span');end.className='central-end';end.append(number,glyph('m9 18 6-6-6-6','central-arrow'));
                     card.setAttribute('aria-label',j[0]+': '+(Number.isInteger(n)?n+' pendentes':'contagem indisponível')+'. Analisar');
                     card.append(glyph(symbols[j[0]]||'M5 12h14','central-icon'),label,end);cards.append(card);
                 });
-                total.textContent=(incomplete?'Pelo menos ':'')+sum+(sum===1?' pendência':' pendências')+(incomplete?' · Algumas filas indisponíveis.':'')+'.';
+                total.textContent=(incomplete?'Pelo menos ':'')+sum+(sum===1?' solicitação pendente':' solicitações pendentes')+' (conta solicitações, não pessoas; Novos usuários mostra pessoas e não entra na soma)'+(incomplete?' · Algumas filas indisponíveis.':'')+'.';
             },
             async renderPainel() {
                 this.renderSolicitacoes();
@@ -1761,6 +1786,7 @@
                         <button type="button" class="usuario-editar" aria-label="Editar ${esc(nomeVisivel)}" aria-expanded="false" aria-controls="editar-${id}" onclick="app.editarUsuario('${id}',this)">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></svg>
                         </button>
+                        ${permitidas.length > 0 ? `<button type="button" class="usuario-chave" aria-label="Redefinir senha de ${esc(nomeVisivel)}" title="Redefinir senha" onclick="app.abrirRedefinirSenha('${id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg></button>` : ''}
                         ${!euMesmo && this.perfil.tier === 'general' && u.tier !== 'general' && !u.blocked ? `<button type="button" class="usuario-excluir" aria-label="Bloquear acesso de ${esc(nomeVisivel)}" title="Bloquear acesso" onclick="app.excluirAcessoUsuario('${id}',this)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>` : ''}
                     </div>
                     <div id="editar-${id}" class="usuario-form" hidden>
@@ -1934,6 +1960,53 @@
                 } catch (e) {
                     this.toast(e.message || 'Não foi possível salvar o usuário.', true);
                     if (botao.isConnected) botao.disabled = false;
+                }
+            },
+
+            abrirRedefinirSenha(userId) {
+                const u = (this.usuariosCarregados || []).find(x => x.user_id === userId);
+                if (!u || !(u.assignable || []).length) return;
+                this.alvoSenha = userId;
+                document.getElementById('form-senha').reset();
+                document.getElementById('senha-nome').textContent = u.nome || u.email;
+                document.getElementById('senha-email').textContent = u.email;
+                document.getElementById('senha-erro').textContent = '';
+                document.getElementById('modal-senha').classList.add('aberto');
+                document.getElementById('senha-temporaria').focus();
+            },
+
+            fecharRedefinirSenha() {
+                this.alvoSenha = null;
+                document.getElementById('form-senha')?.reset();
+                document.getElementById('modal-senha')?.classList.remove('aberto');
+            },
+
+            async redefinirSenha(event) {
+                event.preventDefault();
+                const alvo = this.alvoSenha;
+                const erro = document.getElementById('senha-erro');
+                const btn = document.getElementById('btn-redefinir-senha');
+                const senha = document.getElementById('senha-temporaria').value;
+                const conf = document.getElementById('senha-confirmacao').value;
+                if (!alvo || btn.disabled) return;
+                if (senha.length < 8) { erro.textContent = 'A senha temporária deve ter pelo menos 8 caracteres.'; return; }
+                if (senha !== conf) { erro.textContent = 'A confirmação não confere com a senha.'; return; }
+                erro.textContent = '';
+                btn.disabled = true;
+                try {
+                    const { data, error } = await db.functions.invoke('admin-reset-password', { body: { target_user_id: alvo, temporary_password: senha, confirmation: conf } });
+                    if (error || !data?.ok) {
+                        let m = '';
+                        try { m = (await error?.context?.json?.())?.erro || ''; } catch { /* sem detalhe */ }
+                        erro.textContent = m || data?.erro || 'Não foi possível redefinir a senha.';
+                        return;
+                    }
+                    this.fecharRedefinirSenha();
+                    this.toast('Senha redefinida. A pessoa deverá trocá-la no próximo acesso.');
+                } catch {
+                    erro.textContent = 'Não foi possível redefinir a senha.';
+                } finally {
+                    btn.disabled = false;
                 }
             },
 
@@ -2908,5 +2981,6 @@
         app.init();
     </script>
     <script src="./pwa.js" defer></script>
+    <script src="./password-change.js" defer></script>
 </body>
 </html>
