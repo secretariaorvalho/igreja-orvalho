@@ -2915,6 +2915,9 @@
                 if (m.membro_preexistente != null) {
                     info.innerHTML += '<br>Vínculo informado: <strong>' + (m.membro_preexistente ? 'Já era membro da IBO' : 'Deseja se tornar membro') + '</strong>.';
                 }
+                if (m.igreja_origem || m.como_conheceu || m.ja_batizado !== null && m.ja_batizado !== undefined) {
+                    info.innerHTML += `<br>Igreja de origem: <strong>${esc(m.igreja_origem || 'não informada')}</strong> · Como conheceu: <strong>${esc(m.como_conheceu || 'não informado')}</strong> · Batizado: <strong>${m.ja_batizado === true ? 'Sim' : m.ja_batizado === false ? 'Não' : 'não informado'}</strong>.`;
+                }
                 if (m.ministerio_interesse) {
                     info.innerHTML += `<br>Ministério de interesse informado no cadastro: <strong>${esc(m.ministerio_interesse)}</strong>${m.situacao === 'Aguardando aprovação' && m.ministerio === 'Nenhum' ? ' (será vinculado ao aprovar)' : ''}.`;
                 }
