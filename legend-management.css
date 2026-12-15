@@ -36,3 +36,22 @@ body[data-tab="aprov"] .panel[data-pane],body[data-tab="rej"] .panel[data-pane]{
  body[data-tab="cad"] #novo{position:fixed;right:16px;bottom:20px;z-index:5;min-height:56px;padding:0 22px;border-radius:28px;box-shadow:0 6px 18px #00000066}
  body[data-tab="cad"] .editing #novo{display:none}
 }
+/* Polimento: Vínculos de membros e Rede de Oração */
+.ghost{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid #51889b;background:transparent;color:#d8f4f6;font:inherit;font-size:14px;cursor:pointer}
+.person .result{flex:1 1 100%;display:grid;gap:10px}
+.person .result section{padding:12px 14px;border-radius:12px;background:#00000030;border:1px solid #326579;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.person .result p{margin:0;font-size:14px;color:#cfe4e8}
+.person .result section p:first-child{flex:1 1 240px}
+.person .result section button{margin:0;min-height:44px;padding:0 18px;border-radius:10px}
+body:has(#links) h2{font-size:20px;margin:0 0 6px}
+body:has(#links) .panel>p{color:#b0cbd6;font-size:14px;margin:4px 0 12px}
+body:has(#links) #people{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+body:has(#links) #people p{margin:0;padding:6px 12px;border-radius:999px;background:#ffffff1a;font-size:13px;color:#d8f4f6}
+body:has(#links) .actions{margin:12px 0 16px}
+body:has(#links) .actions button,body:has(#links) .panel>button{margin:0;min-height:44px;padding:0 18px;border-radius:10px}
+body:has(#links) table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;margin-bottom:8px}
+body:has(#links) th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9fc4cf;padding:10px 12px;border-bottom:1px solid #43899d}
+body:has(#links) td{padding:12px;border-bottom:1px solid #ffffff14}
+body:has(#links) tbody tr:nth-child(even) td{background:#0000001f}
+body:has(#links) select{width:100%;min-height:44px;padding:0 12px;background:#062837;color:#f1f8fc;border:1px solid #51889b;border-radius:10px;font:inherit}
+body:has(#links) .panel label{display:grid;gap:6px;margin:10px 0;font-size:14px;color:#cfe4e8}
