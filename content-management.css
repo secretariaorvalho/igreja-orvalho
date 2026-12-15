@@ -6,3 +6,18 @@
 #worship-weekdays{min-width:0;margin:0;padding:10px 12px 12px;border:1px solid #43899d88;background:#194c5c77;border-radius:9px}#worship-weekdays legend{font-size:13px;font-weight:650;padding:0 6px}#worship-form .worship-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}#worship-form .worship-days label{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #78a4af;border-radius:20px;padding:7px 3px;background:#0b3445;cursor:pointer;min-height:34px}#worship-form .worship-days input{width:15px;height:15px;margin:0;padding:0;flex:none;accent-color:#ff902e}#worship-form .worship-days label:has(input:checked){border-color:#ff9c4a;background:#55402d;color:#fff}
 #worship-form .worship-actions{justify-content:flex-end;align-items:center;padding-top:15px;border-top:1px solid #43899d66}#worship-form .worship-actions button{width:auto;min-height:40px;padding:10px 18px}#worship-form .worship-clear{background:transparent;border:0;color:#c1dce6;text-decoration:underline;font:inherit;cursor:pointer}.worship-panel>h3{border-top:1px solid #43899d66;margin-top:24px;padding-top:18px}
 @media(max-width:760px){#worship-form>label{grid-column:span 6}#worship-form>.worship-location{grid-column:1/-1}#worship-form .worship-days{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:420px){.worship-panel{padding:15px}#worship-form{gap:13px 9px}#worship-form>.worship-name,#worship-form>.worship-recurrence{grid-column:1/-1}#worship-form .worship-actions{flex-wrap:wrap}#worship-form .worship-actions button{flex:1}}
+
+/* Agenda e comunicação: página mais larga, cartões em grade e visual mais limpo */
+main{max-width:1120px}
+#status:empty{display:none}
+#worship-types,#worship-list,#items{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:start}
+#worship-types .request,#worship-list .request,#items .request{margin:0;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+#worship-types .request h3,#worship-list .request h3,#items .request h3{margin:0;font-size:17px}
+#worship-types .request p,#worship-list .request p,#items .request p{margin:0;color:#b7cbd1;font-size:14px}
+#worship-types .request>button,#worship-list .request>button{align-self:flex-start;width:auto;min-height:36px;padding:7px 14px;font-size:13px;margin:6px 0 2px}
+#worship-types details,#worship-list details{margin-top:4px;padding-top:8px;border-top:1px solid #43899d55}
+#worship-types summary{cursor:pointer;font-size:14px;font-weight:600;color:#78d2e0}
+#worship-types .worship-occurrence{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 0;border-bottom:1px solid #43899d33}
+#worship-types .worship-occurrence button{width:auto;min-height:32px;padding:5px 12px;font-size:12px}
+#new-worship{width:auto}
+@media(max-width:700px){#worship-types,#worship-list,#items{grid-template-columns:1fr}}
