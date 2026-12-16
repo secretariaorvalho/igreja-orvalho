@@ -562,6 +562,12 @@
 
                     <div class="secao-lista">
                         <h2>Cadastros mais recentes</h2>
+                        <div id="filtros-membros" hidden style="margin-bottom:16px">
+                            <div id="linhas-filtros-membros"></div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="botao botao-secundario" id="adicionar-filtro-membros">+ Adicionar filtro</button><button type="button" class="botao botao-secundario" id="limpar-filtros-membros">Limpar filtros</button></div>
+                            <p style="font-size:12px;margin-top:8px">Tipos diferentes se combinam; valores do mesmo tipo são alternativas.</p>
+                        </div>
+                        <p id="contagem-filtros-membros" role="status" style="margin-bottom:10px"></p>
                         <div class="tabela-container">
                             <table>
                                 <thead>
@@ -590,9 +596,7 @@
                                 <option value="Inativo">Inativo</option>
                                 <option value="Aguardando aprovação">Aguardando aprovação</option>
                             </select>
-                            <select class="select-filtro" id="filtro-ministerio">
-                                <option value="">Todos os ministérios</option>
-                            </select>
+                            <button type="button" class="botao botao-secundario" id="toggle-filtros-membros" aria-expanded="false" aria-controls="filtros-membros">Filtros avançados (0)</button>
                             <button class="botao botao-secundario" data-perm="mx" hidden id="btn-exportar-membros" onclick="app.exportarMembros()">⬇ Exportar Excel</button>
                         </div>
                         <div class="tabela-container">
@@ -1350,7 +1354,9 @@
                     this.temporizadorBusca = setTimeout(() => { this.pagina = 0; this.renderMembros(); }, 300);
                 });
                 document.getElementById('filtro-situacao').addEventListener('change', () => { this.pagina = 0; this.renderMembros(); });
-                document.getElementById('filtro-ministerio').addEventListener('change', () => { this.pagina = 0; this.renderMembros(); });
+                document.getElementById('toggle-filtros-membros').onclick = () => { const p=document.getElementById('filtros-membros');p.hidden=!p.hidden;document.getElementById('toggle-filtros-membros').setAttribute('aria-expanded',String(!p.hidden)); };
+                document.getElementById('adicionar-filtro-membros').onclick = () => {this.filtrosMembros.push({type:'ministerio',value:''});this.desenharFiltrosMembros();};
+                document.getElementById('limpar-filtros-membros').onclick = () => {this.filtrosMembros=[];document.getElementById('busca-nome').value='';document.getElementById('filtro-situacao').value='';this.desenharFiltrosMembros();this.pagina=0;this.renderMembros();};
                 document.getElementById('filtro-mes').addEventListener('change', () => this.renderAniversariantes());
                 document.getElementById('filtro-tipo-aniv').addEventListener('change', () => this.renderAniversariantes());
                 document.getElementById('busca-visitante').addEventListener('input', () => {
@@ -1562,6 +1568,52 @@
                     </tr>`).join('');
             },
 
+            filtrosMembros: [],
+            opcoesFiltroMembros(type) {
+                const pairs = values => values.map(v=>[v,v]);
+                switch(type){
+                    case 'ministerio': return pairs(this.listaMinisterios||[]);
+                    case 'genero': return pairs(['Masculino','Feminino','Outro','Não informado']);
+                    case 'estado_civil': return pairs(['Solteiro(a)','Casado(a)','União estável','Divorciado(a)','Viúvo(a)','Não informado']);
+                    case 'celula_id': return [['none','Sem célula'],['any','Com célula'],...(this.listaCelulas||[]).map(x=>[String(x.id),x.nome])];
+                    case 'discipulador_id': return [['none','Sem discipulador'],['any','Com discipulador'],...(this.listaMembros||[]).map(x=>[String(x.id),x.rotulo])];
+                    case 'idade': return [['0-17','Até 17 anos'],['18-29','18 a 29 anos'],['30-39','30 a 39 anos'],['40-59','40 a 59 anos'],['60-','60 anos ou mais'],['unknown','Não informada']];
+                    default:return [];
+                }
+            },
+            desenharFiltrosMembros(){
+                const host=document.getElementById('linhas-filtros-membros');host.replaceChildren();
+                const types=[['ministerio','Ministério principal'],['genero','Gênero'],['estado_civil','Estado civil'],['celula_id','Célula'],['discipulador_id','Discipulador'],['idade','Faixa etária']];
+                const changed=()=>{this.pagina=0;this.desenharFiltrosMembros();this.renderMembros();};
+                this.filtrosMembros.forEach((f,i)=>{
+                    const row=document.createElement('div');row.className='busca-filtros';row.style.marginBottom='8px';
+                    const select=(label,opts,value)=>{const s=document.createElement('select');s.className='select-filtro';s.setAttribute('aria-label',label);opts.forEach(([v,l])=>s.add(new Option(l,v)));s.value=value;return s;};
+                    const t=select('Tipo de filtro',types,f.type),v=select('Valor do filtro',[['','Selecionar opção'],...this.opcoesFiltroMembros(f.type)],f.value);
+                    t.onchange=()=>{f.type=t.value;f.value='';changed();};v.onchange=()=>{f.value=v.value;changed();};
+                    const b=document.createElement('button');b.type='button';b.className='botao botao-secundario';b.textContent='Remover';b.onclick=()=>{this.filtrosMembros.splice(i,1);changed();};row.append(t,v,b);host.append(row);
+                });
+                document.getElementById('toggle-filtros-membros').textContent='Filtros avançados ('+this.filtrosMembros.filter(f=>f.value).length+')';
+            },
+            aplicarFiltrosMembros(q,filters){
+                const groups=new Map();for(const {type,value} of filters){if(value){if(!groups.has(type))groups.set(type,new Set());groups.get(type).add(value);}}
+                const quote=v=>'"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+                const cutoff=(years)=>{const d=new Date();const y=d.getFullYear()-years,m=d.getMonth(),day=Math.min(d.getDate(),new Date(y,m+1,0).getDate());return y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');};
+                for(const [type,values] of groups){
+                    let clauses=[];
+                    for(const v of values){
+                        if(type==='idade'){if(v==='unknown')clauses.push('data_nascimento.is.null');else{const [lo,hi]=v.split('-').map(Number);clauses.push(hi? 'and(data_nascimento.lte.'+cutoff(lo)+',data_nascimento.gt.'+cutoff(hi+1)+')':'data_nascimento.lte.'+cutoff(lo));}}
+                        else if(type==='celula_id'||type==='discipulador_id'){
+                            if(v==='none')clauses.push(type==='discipulador_id'?'and(discipulador_id.is.null,or(discipulador.is.null,discipulador.eq.""))':type+'.is.null');
+                            else if(v==='any')clauses.push(type==='discipulador_id'?'or(discipulador_id.not.is.null,and(discipulador.not.is.null,discipulador.neq.""))':type+'.not.is.null');
+                            else if(/^\d+$/.test(v))clauses.push(type+'.eq.'+v);
+                        }else if(['ministerio','genero','estado_civil'].includes(type)){
+                            clauses.push(type+'.eq.'+quote(v));if(type==='estado_civil'&&v.endsWith('(a)'))clauses.push(type+'.eq.'+quote(v.slice(0,-3)));
+                        }
+                    }
+                    if(clauses.length)q=q.or(clauses.join(','));
+                }
+                return q;
+            },
             async renderMembros() {
                 const token = ++this.tokenMembros;
                 const de = this.pagina * POR_PAGINA;
@@ -1569,12 +1621,12 @@
 
                 const busca = document.getElementById('busca-nome').value.trim();
                 const situacao = document.getElementById('filtro-situacao').value;
-                const ministerio = document.getElementById('filtro-ministerio').value;
+                const filtros = this.filtrosMembros.map(f=>({...f}));
 
                 let q = db.from('membros').select('*, disc:discipulador_id(nome), celula:celula_id(nome)', { count: 'exact' }).is('excluido_em', null);
                 if (busca) q = q.ilike('nome', `%${busca.replace(/[\\%_]/g, '\\$&')}%`);
                 if (situacao) q = q.eq('situacao', situacao);
-                if (ministerio) q = q.eq('ministerio', ministerio);
+                q = this.aplicarFiltrosMembros(q,filtros);
                 q = q.order('nome', { ascending: true }).order('id', { ascending: true }).range(de, ate);
 
                 const { data, error, count } = await q;
@@ -1587,6 +1639,7 @@
                 }
 
                 const total = count || 0;
+                document.getElementById('contagem-filtros-membros').textContent=total+' cadastro'+(total===1?' encontrado':'s encontrados');
                 const tbody = document.getElementById('tabela-membros');
                 const msgVazia = document.getElementById('mensagem-vazia-membros');
                 const pag = document.getElementById('paginacao-membros');
@@ -2185,10 +2238,7 @@
                 campo.innerHTML = opt('Nenhum') + outros.map(opt).join('');
                 campo.value = lista.includes(atualCampo) ? atualCampo : 'Nenhum';
 
-                const filtro = document.getElementById('filtro-ministerio');
-                const atualFiltro = filtro.value;
-                filtro.innerHTML = '<option value="">Todos os ministérios</option>' + outros.map(opt).join('') + opt('Nenhum');
-                filtro.value = lista.includes(atualFiltro) ? atualFiltro : '';
+                this.desenharFiltrosMembros();
             },
 
             opcoesMembros(selecionado, ignorarId, extra = '') {
@@ -2210,7 +2260,7 @@
             verAguardando() {
                 document.getElementById('filtro-situacao').value = 'Aguardando aprovação';
                 document.getElementById('busca-nome').value = '';
-                document.getElementById('filtro-ministerio').value = '';
+                this.filtrosMembros=[];this.desenharFiltrosMembros();
                 this.pagina = 0;
                 this.mudarSecao('membros');
             },
@@ -2463,14 +2513,14 @@
                 try {
                     const busca = document.getElementById('busca-nome').value.trim();
                     const situacao = document.getElementById('filtro-situacao').value;
-                    const ministerio = document.getElementById('filtro-ministerio').value;
+                    const filtros = this.filtrosMembros.map(f=>({...f}));
 
                     const todos = [];
                     for (let de = 0; ; de += 1000) {
                         let q = db.from('membros').select('*, disc:discipulador_id(nome), celula:celula_id(nome)').is('excluido_em', null);
                         if (busca) q = q.ilike('nome', `%${busca.replace(/[\\%_]/g, '\\$&')}%`);
                         if (situacao) q = q.eq('situacao', situacao);
-                        if (ministerio) q = q.eq('ministerio', ministerio);
+                        q = this.aplicarFiltrosMembros(q,filtros);
                         const { data, error } = await q.order('nome', { ascending: true }).order('id', { ascending: true }).range(de, de + 999);
                         if (error) { this.toast('Não foi possível exportar os membros.', true); return; }
                         todos.push(...data);
