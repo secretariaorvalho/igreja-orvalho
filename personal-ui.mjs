@@ -107,15 +107,30 @@ function render(rows,key,filtered=false){
   }catch{if(g===generation){status.textContent='Não foi possível abrir a edição do perfil.';edit.disabled=false;}}};
  }
  if(key==='memberBirthdays'||key==='legendBirthdays'){
-  const names=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  if(rows.length===0){const p=document.createElement('p');p.textContent='Nenhum aniversariante neste mês.';output.append(p);return;}
-  const list=document.createElement('ul');list.style.cssText='list-style:none;margin:0;padding:0;display:grid;gap:8px';
-  for(const row of rows){const li=document.createElement('li');li.style.cssText='display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid #326579;border-radius:12px;background:#0000002a';
-   const day=document.createElement('span');day.textContent=String(row.day??'');day.style.cssText='flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#ff902e;color:#1b1206;font-weight:700;font-size:18px';
-   const box=document.createElement('div');const nm=document.createElement('strong');nm.textContent=String(row.full_name??'');nm.style.cssText='display:block;font-size:16px';
-   const mo=document.createElement('small');mo.textContent=String(row.day??'')+' de '+(names[Number(row.month)-1]||'');mo.style.cssText='color:#b0cbd6;font-size:13px';
-   box.append(nm,mo);li.append(day,box);list.append(li);}
-  output.append(list);return;
+  const g=generation,zone='America/Sao_Paulo';
+  const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {year:Number(p.year),month:Number(p.month),day:Number(p.day)};};
+  const initial=today();let selected=new Date(Date.UTC(initial.year,initial.month-1,1)),request=0;
+  const make=(tag,txt,css='')=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(css)n.style.cssText=css;return n;};
+  const panel=make('section',null,'display:grid;gap:12px;min-width:0');
+  const live=()=>g===generation&&authorized&&panel.isConnected;
+  const nav=make('div',null,'display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px');
+  const heading=make('strong',null,'text-align:center;text-transform:capitalize;color:#ff973b;font-size:16px');
+  const button=(txt,label,fn)=>{const b=make('button',txt,'min-height:44px;border:1px solid #555;border-radius:9px;background:#242424;color:#ff973b;cursor:pointer;font-size:20px');b.type='button';b.setAttribute('aria-label',label);b.onclick=fn;return b;};
+  const prev=button('‹','Mês anterior',()=>move(-1)),next=button('›','Próximo mês',()=>move(1));
+  const reset=button('Voltar ao mês atual','Voltar ao mês atual',()=>{if(!live())return;const t=today();selected=new Date(Date.UTC(t.year,t.month-1,1));refresh();});reset.style.fontSize='13px';
+  const list=make('div',null,'display:grid;gap:12px');list.setAttribute('aria-live','polite');
+  nav.append(prev,heading,next);panel.append(nav,reset,list);output.append(panel);
+  function labelMonth(){heading.textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(selected);const t=today();reset.hidden=selected.getUTCFullYear()===t.year&&selected.getUTCMonth()+1===t.month;reset.style.display=reset.hidden?'none':'';}
+  function move(delta){if(!live())return;selected=new Date(Date.UTC(selected.getUTCFullYear(),selected.getUTCMonth()+delta,1));refresh();}
+  async function refresh(){const id=++request;labelMonth();list.replaceChildren(make('p','Consultando...'));try{const m=selected.getUTCMonth()+1;const data=await (key==='memberBirthdays'?api.memberBirthdays(m):api.legendBirthdays(m));if(!live()||id!==request)return;if(!Array.isArray(data))throw Error('Resposta inválida');draw(data);}catch{if(live()&&id===request){list.replaceChildren(make('p','Não foi possível consultar este mês.'));const retry=button('Tentar novamente','Tentar novamente',refresh);retry.style.fontSize='13px';list.append(retry);}}}
+  function draw(data){labelMonth();list.replaceChildren();const t=today(),now=Date.UTC(t.year,t.month-1,t.day),year=selected.getUTCFullYear(),m=selected.getUTCMonth();
+   const groups=[{title:'Já comemorados',items:[]},{title:'Hoje',items:[]},{title:'Próximos aniversários',items:[]}];
+   for(const row of [...data].sort((a,b)=>Number(a.day)-Number(b.day)||String(a.full_name).localeCompare(String(b.full_name),'pt-BR'))){const d=Number(row.day);if(!Number.isInteger(d)||d<1||d>31)continue;const date=Date.UTC(year,m,Math.min(d,new Date(Date.UTC(year,m+1,0)).getUTCDate()));const days=Math.round((date-now)/86400000);groups[days<0?0:days===0?1:2].items.push({row,days});}
+   if(!groups.some(x=>x.items.length)){list.append(make('p','Nenhum aniversariante neste mês.'));return;}
+   for(const [i,group] of groups.entries()){if(!group.items.length)continue;const section=make('section',null,'display:grid;gap:6px');section.append(make('h3',group.title,'font-size:14px;margin:0;color:'+(i===0?'#b6b6b6':'#ff973b')));const ul=make('ul',null,'list-style:none;margin:0;padding:0;display:grid;gap:6px');
+    for(const {row,days} of group.items){const li=make('li',null,'display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid '+(i===1?'#ff973b':'#444')+';border-radius:10px;background:'+(i===1?'#35271d':'#202020'));const day=make('span',String(row.day).padStart(2,'0'),'flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;background:'+(i===1?'#ea580c':'#303030')+';color:'+(i===0?'#b6b6b6':i===1?'#fff':'#ff973b')+';font-weight:700');const info=make('div',null,'min-width:0;overflow-wrap:anywhere');info.append(make('strong',String(row.full_name??''),'display:block;font-size:14px;color:'+(i===0?'#b6b6b6':'#fff')),make('small',i===0?'Aniversário comemorado':i===1?'Parabéns pelo seu dia!':days===1?'Amanhã':'Em '+days+' dias','color:'+(i===1?'#ff973b':'#aaa')+';font-size:12px'));li.append(day,info);ul.append(li);}section.append(ul);list.append(section);}
+  }
+  draw(rows);return;
  }
 
  for(const row of rows){
