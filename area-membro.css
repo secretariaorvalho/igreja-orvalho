@@ -88,3 +88,23 @@ body.legend-page{--note-bg:#252220;--note-unread:#33261d;--note-border:#805538;-
 
 .devotional-toggle{margin-top:12px;min-height:44px;padding:0 18px;border:1px solid #496971;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}.devotional-body[hidden]{display:none}
 .disciple-section{margin:22px 0 6px;padding-top:14px;border-top:1px solid #365762;font-size:1rem;color:var(--accent)}.disciple-section:first-of-type{margin-top:6px;padding-top:0;border-top:0}
+
+/* Compact birthday list shared by both personal areas. */
+[data-output] .birthday-view{display:grid;gap:10px;margin:0;padding:0}
+[data-output] .birthday-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:0}
+[data-output] .birthday-nav strong{font-size:14px;color:#ff963d;text-transform:none;min-width:135px;text-align:center}
+[data-output] .birthday-nav button{width:34px;height:34px;min-height:0;padding:0;margin:0;border:1px solid #ffffff25;border-radius:7px;background:#ffffff08;color:#ff963d;font-size:22px;line-height:1}
+[data-output] .birthday-summary{font-size:12px;text-align:center;color:#b8cbd1;margin:0 0 2px;padding:0}
+[data-output] .birthday-group{display:grid;gap:6px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+[data-output] .birthday-group h3{font-size:13px;font-weight:600;color:#ff963d;margin:2px 0;padding:0;letter-spacing:normal;text-transform:none}
+[data-output] .birthday-group.past h3{color:#a7b9c1}
+[data-output] .birthday-row{display:flex;align-items:center;gap:10px;border:1px solid #ffffff14;border-radius:8px;background:#ffffff05;padding:7px 10px;margin:0;min-width:0}
+[data-output] .birthday-date{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;width:40px;height:40px;border-radius:6px;background:#ff963d15;color:#ff963d;line-height:1.1}
+[data-output] .birthday-date strong{font-size:16px;color:inherit}
+[data-output] .birthday-date small{font-size:9px;color:inherit}
+[data-output] .birthday-info{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+[data-output] .birthday-info strong{font-size:14px;line-height:1.25;margin:0}
+[data-output] .birthday-info small{font-size:11px;line-height:1.2;color:#a7b9c1}
+[data-output] .past .birthday-date{background:#ffffff0c;color:#a7b9c1}
+[data-output] .past .birthday-info strong{color:#becdd3}
+[data-personal-status]:empty{display:none!important}
