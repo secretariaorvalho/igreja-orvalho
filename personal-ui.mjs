@@ -111,24 +111,41 @@ function render(rows,key,filtered=false){
   const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {year:Number(p.year),month:Number(p.month),day:Number(p.day)};};
   const initial=today();let selected=new Date(Date.UTC(initial.year,initial.month-1,1)),request=0;
   const make=(tag,txt,css='')=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(css)n.style.cssText=css;return n;};
-  const panel=make('section',null,'display:grid;gap:12px;min-width:0');
+  const panel=make('section',null,'display:grid;gap:10px;min-width:0');
   const live=()=>g===generation&&authorized&&panel.isConnected;
-  const nav=make('div',null,'display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px');
-  const heading=make('strong',null,'text-align:center;text-transform:capitalize;color:#ff973b;font-size:16px');
-  const button=(txt,label,fn)=>{const b=make('button',txt,'min-height:44px;border:1px solid #555;border-radius:9px;background:#242424;color:#ff973b;cursor:pointer;font-size:20px');b.type='button';b.setAttribute('aria-label',label);b.onclick=fn;return b;};
+  const nav=make('div',null,'display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:2px 0 8px;border-bottom:1px solid #326579');
+  const heading=make('strong',null,'text-align:center;color:#f0f7fa;font-size:15px;min-width:140px');
+  const button=(txt,label,fn)=>{const b=make('button',txt,'min-height:40px;min-width:40px;padding:4px 8px;border:0;border-radius:8px;background:transparent;color:#ff973b;cursor:pointer;font-size:24px;line-height:1');b.type='button';b.setAttribute('aria-label',label);b.onclick=fn;return b;};
   const prev=button('‹','Mês anterior',()=>move(-1)),next=button('›','Próximo mês',()=>move(1));
-  const reset=button('Voltar ao mês atual','Voltar ao mês atual',()=>{if(!live())return;const t=today();selected=new Date(Date.UTC(t.year,t.month-1,1));refresh();});reset.style.fontSize='13px';
+  const reset=button('Voltar ao mês atual','Voltar ao mês atual',()=>{if(!live())return;const t=today();selected=new Date(Date.UTC(t.year,t.month-1,1));refresh();});reset.style.fontSize='13px';reset.style.justifySelf='center';
   const list=make('div',null,'display:grid;gap:12px');list.setAttribute('aria-live','polite');
   nav.append(prev,heading,next);panel.append(nav,reset,list);output.append(panel);
-  function labelMonth(){heading.textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(selected);const t=today();reset.hidden=selected.getUTCFullYear()===t.year&&selected.getUTCMonth()+1===t.month;reset.style.display=reset.hidden?'none':'';}
+  function labelMonth(){const label=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(selected);heading.textContent=label.charAt(0).toUpperCase()+label.slice(1);const t=today();reset.hidden=selected.getUTCFullYear()===t.year&&selected.getUTCMonth()+1===t.month;reset.style.display=reset.hidden?'none':'';}
   function move(delta){if(!live())return;selected=new Date(Date.UTC(selected.getUTCFullYear(),selected.getUTCMonth()+delta,1));refresh();}
   async function refresh(){const id=++request;labelMonth();list.replaceChildren(make('p','Consultando...'));try{const m=selected.getUTCMonth()+1;const data=await (key==='memberBirthdays'?api.memberBirthdays(m):api.legendBirthdays(m));if(!live()||id!==request)return;if(!Array.isArray(data))throw Error('Resposta inválida');draw(data);}catch{if(live()&&id===request){list.replaceChildren(make('p','Não foi possível consultar este mês.'));const retry=button('Tentar novamente','Tentar novamente',refresh);retry.style.fontSize='13px';list.append(retry);}}}
   function draw(data){labelMonth();list.replaceChildren();const t=today(),now=Date.UTC(t.year,t.month-1,t.day),year=selected.getUTCFullYear(),m=selected.getUTCMonth();
    const groups=[{title:'Já comemorados',items:[]},{title:'Hoje',items:[]},{title:'Próximos aniversários',items:[]}];
    for(const row of [...data].sort((a,b)=>Number(a.day)-Number(b.day)||String(a.full_name).localeCompare(String(b.full_name),'pt-BR'))){const d=Number(row.day);if(!Number.isInteger(d)||d<1||d>31)continue;const date=Date.UTC(year,m,Math.min(d,new Date(Date.UTC(year,m+1,0)).getUTCDate()));const days=Math.round((date-now)/86400000);groups[days<0?0:days===0?1:2].items.push({row,days});}
    if(!groups.some(x=>x.items.length)){list.append(make('p','Nenhum aniversariante neste mês.'));return;}
-   for(const [i,group] of groups.entries()){if(!group.items.length)continue;const section=make('section',null,'display:grid;gap:6px');section.append(make('h3',group.title,'font-size:14px;margin:0;color:'+(i===0?'#b6b6b6':'#ff973b')));const ul=make('ul',null,'list-style:none;margin:0;padding:0;display:grid;gap:6px');
-    for(const {row,days} of group.items){const li=make('li',null,'display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid '+(i===1?'#ff973b':'#444')+';border-radius:10px;background:'+(i===1?'#35271d':'#202020'));const day=make('span',String(row.day).padStart(2,'0'),'flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;background:'+(i===1?'#ea580c':'#303030')+';color:'+(i===0?'#b6b6b6':i===1?'#fff':'#ff973b')+';font-weight:700');const info=make('div',null,'min-width:0;overflow-wrap:anywhere');info.append(make('strong',String(row.full_name??''),'display:block;font-size:14px;color:'+(i===0?'#b6b6b6':'#fff')),make('small',i===0?'Aniversário comemorado':i===1?'Parabéns pelo seu dia!':days===1?'Amanhã':'Em '+days+' dias','color:'+(i===1?'#ff973b':'#aaa')+';font-size:12px'));li.append(day,info);ul.append(li);}section.append(ul);list.append(section);}
+   for(const [i,group] of groups.entries()){
+    if(!group.items.length)continue;
+    const section=make('section',null,'display:grid;gap:4px;min-width:0');
+    const header=make('div',null,'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0');
+    header.append(make('h3',group.title,'font-size:14px;margin:0;color:'+(i===0?'#b0cbd6':'#ff973b')),make('span',group.items.length+(group.items.length===1?' pessoa':' pessoas'),'font-size:12px;color:#b0cbd6'));
+    section.append(header);
+    const ul=make('ul',null,'list-style:none;margin:0;padding:0;display:grid;gap:0');
+    for(const {row,days} of group.items){
+     const li=make('li',null,'display:flex;align-items:center;gap:10px;margin:0;padding:6px 2px;border:0;border-bottom:1px solid #326579;border-radius:0;background:'+(i===1?'#ff973b12':'transparent'));
+     const day=make('span',String(row.day).padStart(2,'0'),'flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:7px;background:'+(i===1?'#ea580c':'#254b58')+';color:'+(i===0?'#b0cbd6':i===1?'#fff':'#ff973b')+';font-weight:700;font-size:15px');
+     const info=make('div',null,'flex:1;min-width:0;overflow-wrap:anywhere');
+     info.append(make('strong',String(row.full_name??''),'display:block;font-size:14px;font-weight:'+(i===0?'500':'600')+';color:'+(i===0?'#b0cbd6':'#f0f7fa')));
+     if(i!==0)info.append(make('small',i===1?'Parabéns pelo seu dia!':days===1?'Amanhã':'Em '+days+' dias','display:block;color:'+(i===1?'#ff973b':'#b0cbd6')+';font-size:12px'));
+     const icon=make('span',i===0?'✓':'♧','flex:none;font-size:18px;color:'+(i===0?'#91acb5':'#ff973b'));
+     if(i!==0){icon.textContent='';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','18');svg.setAttribute('height','18');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M4 14h16v7H4zM3 21h18M7 14v-4m5 4v-4m5 4v-4M7 6v1m5-2v2m5-1v1M4 17q4 3 8 0t8 0');svg.append(path);icon.append(svg);}
+     icon.setAttribute('aria-hidden','true');li.append(day,info,icon);ul.append(li);
+    }
+    section.append(ul);list.append(section);
+   }
   }
   draw(rows);return;
  }
@@ -317,7 +334,7 @@ async function refreshPersonalHeader(current){
 async function load(key){
  if(!authorized||!readers[key])return;
  clear();const current=generation;status.textContent='Consultando...';
- try{const rows=await readers[key]();if(current!==generation)return;await render(rows,key);if(current!==generation||!authorized)return;if(key==='notifications')notificationBadge(rows.filter(n=>!n.read_at).length);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':key==='notifications'?'':rows.length?'Tudo pronto.':key==='member'?'Seu acesso ainda não está vinculado a um cadastro ativo. Solicite a vinculação à Secretaria.':'Ainda não há informações por aqui.';}
+ try{const rows=await readers[key]();if(current!==generation)return;await render(rows,key);if(current!==generation||!authorized)return;if(key==='notifications')notificationBadge(rows.filter(n=>!n.read_at).length);status.textContent=key==='legend'&&rows[0]?.profile_status==='Aguardando aprovação'?'Seu cadastro foi salvo e está aguardando aprovação.':['notifications','memberBirthdays','legendBirthdays'].includes(key)?'':rows.length?'Tudo pronto.':key==='member'?'Seu acesso ainda não está vinculado a um cadastro ativo. Solicite a vinculação à Secretaria.':'Ainda não há informações por aqui.';}
  catch{if(current===generation){clear();status.textContent='Não foi possível consultar. Verifique sua sessão e autorização.';}}
 }
 async function mutate(button,action,key){
