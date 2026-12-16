@@ -2264,7 +2264,7 @@
             opcoesMembros(selecionado, ignorarId, extra = '') {
                 const sel = selecionado ? Number(selecionado) : null;
                 let html = `<option value="">Nenhum</option>${extra}`;
-                if (sel && !this.mapaMembros[sel]) html += `<option value="${sel}" selected>Cadastro na lixeira (#${sel})</option>`;
+                if (sel && !this.mapaMembros[sel]) html += `<option value="${sel}" selected>Cadastro vinculado</option>`;
                 html += this.listaMembros.filter(x => x.id !== ignorarId)
                     .map(x => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.rotulo)}</option>`).join('');
                 return html;
@@ -3126,7 +3126,21 @@
                 this.valorComLegado('form-estado-civil', m.estado_civil);
                 const legado = (!m.discipulador_id && m.discipulador)
                     ? `<option value="__legado" selected>Texto anterior: ${esc(m.discipulador)}</option>` : '';
-                document.getElementById('form-discipulador').innerHTML = this.opcoesMembros(m.discipulador_id, m.id, legado);
+                const discipulador = document.getElementById('form-discipulador');
+                let nomeAtual = '';
+                if(m.discipulador_id && !this.mapaMembros[m.discipulador_id]){
+                    await this.completarDiscipuladores([m]);
+                    if(this.membroEditando!==m)return;
+                    nomeAtual=m.disc?.nome || m.discipulador || 'Discipulador vinculado';
+                }
+                discipulador.innerHTML = this.opcoesMembros(m.discipulador_id,m.id,legado);
+                if(m.discipulador_id){
+                    const idAtual=String(m.discipulador_id);
+                    let option=Array.from(discipulador.options).find(o=>o.value===idAtual);
+                    if(!option){option=new Option(nomeAtual||'Discipulador vinculado',idAtual);discipulador.add(option);}
+                    if(nomeAtual)option.textContent=nomeAtual;
+                    discipulador.value=idAtual;
+                }
                 document.getElementById('form-celula').innerHTML = this.opcoesCelulas(m.celula_id);
                 document.getElementById('form-email').value = m.email || '';
                 document.getElementById('form-endereco').value = m.endereco || '';
@@ -3231,7 +3245,7 @@
                     endereco_uf: v('form-endereco-uf') || null,
                     endereco_pais: v('form-endereco-pais') || null,
                     discipulador_id: /^\d+$/.test(disc) ? Number(disc) : null,
-                    discipulador: disc === '__legado' && this.membroEditando ? this.membroEditando.discipulador : null,
+                    discipulador: this.membroEditando && (disc === '__legado' || (disc && disc===String(this.membroEditando.discipulador_id))) ? this.membroEditando.discipulador : null,
                     celula_id: v('form-celula') ? Number(v('form-celula')) : null,
                     situacao: v('form-situacao'),
                     ministerio: v('form-ministerio'),
