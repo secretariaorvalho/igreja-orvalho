@@ -2139,7 +2139,7 @@
             // ---------- Listas de apoio (membros e células) ----------
             async carregarListas() {
                 const [m, c, mi] = await Promise.all([
-                    db.from('membros').select('id,nome,telefone,situacao').is('excluido_em', null).order('nome').limit(1000),
+                    db.rpc('ibo_members_directory').then(async r => (r.error || !Array.isArray(r.data)) ? await db.from('membros').select('id,nome,telefone,situacao').is('excluido_em', null).order('nome').limit(1000) : { data: r.data, error: null }),
                     db.from('celulas').select('id,nome').order('nome'),
                     db.from('ministerios').select('nome').order('nome')
                 ]);
@@ -2803,7 +2803,7 @@
                 btn.disabled = false;
                 btn.textContent = 'Salvar';
 
-                if (error) { this.toast('Não foi possível salvar a célula. Verifique os dados.', true); return; }
+                if (error) { this.toast('Não foi possível salvar a célula. Verifique os dados. Se você é líder, escolha você mesmo como líder ou vice-líder.', true); return; }
                 this.fecharModalCelula();
                 this.toast('Célula salva.');
                 this.renderizarSecaoAtual();
