@@ -85,3 +85,6 @@ body.legend-page{--note-bg:#252220;--note-unread:#33261d;--note-border:#805538;-
 /* Six independent member shortcuts, balanced on desktop and mobile. */
 @media(min-width:701px){body.member-home .member-dashboard .member-module:nth-child(n+4){grid-column:span 2}}
 @media(max-width:700px){body.member-home .member-dashboard .member-module:last-child{grid-column:span 1}}
+
+.devotional-toggle{margin-top:12px;min-height:44px;padding:0 18px;border:1px solid #496971;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}.devotional-body[hidden]{display:none}
+.disciple-section{margin:22px 0 6px;padding-top:14px;border-top:1px solid #365762;font-size:1rem;color:var(--accent)}.disciple-section:first-of-type{margin-top:6px;padding-top:0;border-top:0}
