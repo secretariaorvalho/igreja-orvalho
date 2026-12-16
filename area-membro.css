@@ -81,3 +81,7 @@ body.legend-page{--note-bg:#252220;--note-unread:#33261d;--note-border:#805538;-
 [data-output] .notification-copy small,[data-output] .notification-actions small{color:var(--note-muted);font-size:12px}
 [data-output] .notification-delete{padding:2px 6px;min-width:32px}
 [data-output] .notification-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding-left:29px}
+
+/* Six independent member shortcuts, balanced on desktop and mobile. */
+@media(min-width:701px){body.member-home .member-dashboard .member-module:nth-child(n+4){grid-column:span 2}}
+@media(max-width:700px){body.member-home .member-dashboard .member-module:last-child{grid-column:span 1}}
