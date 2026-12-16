@@ -111,3 +111,5 @@ jobs:
           SQL
           psql -v ON_ERROR_STOP=1 -f db/design-cell-requests.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/cell-requests-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f db/design-member-merge.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/member-merge-assertions.sql
