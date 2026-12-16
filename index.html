@@ -1250,11 +1250,11 @@
 
                 const nivel = await db.rpc('ibo_my_access_tier');
                 this.perfil = { id: usuario.id, email: usuario.email, papel: perfil.papel, nome: perfil.nome, celula_id: perfil.celula_id || null, tier: nivel.error ? null : nivel.data };
-                const [pm,legendAccess,prayerAccess] = await Promise.all([db.rpc('minhas_permissoes'),db.rpc('ibo_legend_direct_access'),db.rpc('ibo_prayer_management_snapshot')]);
+                const [pm,legendAccess,prayerAccess] = await Promise.all([db.rpc('minhas_permissoes'),db.rpc('ibo_legend_direct_access'),db.rpc('ibo_prayer_access')]);
                 const {data: verifiedUser,error: verifiedError}=await db.auth.getUser();
                 if(verifiedError || verifiedUser?.user?.id !== usuario.id){this.perfil=null;this.mostrarTela('login');return;}
                 this.perfil.legendManage=['general','admin'].includes(this.perfil.tier)||(!legendAccess.error&&legendAccess.data===true);
-                this.perfil.prayerManage=!prayerAccess.error&&Array.isArray(prayerAccess.data?.people)&&Array.isArray(prayerAccess.data?.links);
+                this.perfil.prayerManage=!prayerAccess.error&&(prayerAccess.data?.church===true||prayerAccess.data?.legend===true);
                 this.perms = new Set(Array.isArray(pm.data) ? pm.data : []);
                 this.aplicarPermissoes();
                 document.getElementById('menu-rodape').textContent = `${perfil.nome ? perfil.nome + ' · ' : ''}${usuario.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[perfil.papel]}`;
