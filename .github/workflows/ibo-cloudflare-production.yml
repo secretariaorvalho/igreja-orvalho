@@ -66,6 +66,8 @@ jobs:
           for route in portal area-membro area-legendario content-management legend-management; do
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 25 "$base/$route" -o "/tmp/$route.html"
             grep -qi '<html' "/tmp/$route.html"
+            curl --fail --silent --show-error --location --retry 3 --max-time 20 -D "/tmp/$route.headers" -o /dev/null "$base/$route"
+            grep -qi "^content-security-policy:.*object-src 'none'" "/tmp/$route.headers"
           done
           for asset in manifest.webmanifest sw.js icon-192.png icon-512.png apple-touch-icon.png; do
             curl --fail --silent --show-error --location --retry 3 --max-time 20 "$base/$asset" -o "/tmp/$asset"
