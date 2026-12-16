@@ -97,3 +97,13 @@ export function redistributeGender(people,links,gender,random=Math.random){
  const generated=generate(target,random), merged=[...unchanged,...generated.links];
  validate(people,merged);return {links:merged,waiting:[...generated.waiting,...other.filter(p=>!unchanged.some(e=>e.from===p.id)).map(p=>p.id)]};
 }
+
+// Preview the exact two-edge adjustment, without mutating the source graph.
+export function previewPrayerChange(people,links,from,to){
+ validate(people,links);
+ const current=links.find(e=>e.from===from), displaced=links.find(e=>e.to===to);
+ if(!current||!displaced||current.to===to||from===to||displaced.from===current.to)throw Error('Alteração indisponível');
+ const next=links.map(e=>e.from===from?{from,to}:e.from===displaced.from?{from:e.from,to:current.to}:{...e});
+ validate(people,next);
+ return {links:next,changes:[{from,before:current.to,after:to},{from:displaced.from,before:to,after:current.to}]};
+}

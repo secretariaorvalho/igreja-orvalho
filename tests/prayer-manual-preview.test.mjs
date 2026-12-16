@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {previewPrayerChange,validate} from '../prayer-network.mjs';
+const people=['a','b','c','d','e','f'].map((id,i)=>({id,gender:i<4?'Feminino':'Masculino'}));const links=[{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'d'},{from:'d',to:'a'},{from:'e',to:'f'},{from:'f',to:'e'}];
+test('preview shows exactly both affected links without mutation',()=>{const before=structuredClone(links);const r=previewPrayerChange(people,links,'a','d');assert.deepEqual(r.changes,[{from:'a',before:'b',after:'d'},{from:'c',before:'d',after:'b'}]);assert.deepEqual(links,before);assert.deepEqual(r.links.filter(e=>['b','d','e','f'].includes(e.from)),links.filter(e=>['b','d','e','f'].includes(e.from)));assert.equal(validate(people,r.links),true);});
+test('rejects self prayer, unchanged target, cross gender and indirect self prayer',()=>{for(const to of ['a','b','c','e'])assert.throws(()=>previewPrayerChange(people,links,'a',to));});
+test('rejects incomplete starting graph',()=>assert.throws(()=>previewPrayerChange(people,links.slice(1),'a','d')));
