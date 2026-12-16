@@ -43,45 +43,43 @@ const noticeNames={admin_request:'Nova solicitação de acesso',admin_decision:'
 async function renderDiscipleship(profile){
  const g=generation;
  const card=document.createElement('section');card.className='member-card';
- const h=document.createElement('h3');h.textContent='Discipulado';
- const body=document.createElement('div');
- card.append(h,body);output.append(card);
- const mk=(label,run)=>{const b=document.createElement('button');b.type='button';b.className='action';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await run();}catch{const p=document.createElement('p');p.textContent='Não foi possível concluir. Tente novamente.';body.append(p);b.disabled=false;}};return b;};
- const line=(txt)=>{const p=document.createElement('p');p.textContent=txt;return p;};
- const sec=(txt)=>{const h=document.createElement('h4');h.className='disciple-section';h.textContent=txt;return h;};
+ card.style.cssText='display:grid;gap:14px;padding:0;border:0;background:transparent';
+ const el=(tag,txt,css='')=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(css)e.style.cssText=css;return e;};
+ const body=el('div',null,'display:grid;gap:12px');card.append(body);output.append(card);
+ const live=()=>g===generation&&authorized&&card.isConnected;
+ const panel=()=>el('section',null,'background:#183e4a;border:1px solid #326579;border-radius:14px;padding:14px;display:grid;gap:8px;min-width:0');
+ const title=(txt)=>el('strong',txt,'font-size:15px;color:#f0f7fa');
+ const line=(txt)=>el('p',txt,'margin:0;color:#b0cbd6;font-size:13px;line-height:1.5;overflow-wrap:anywhere');
+ const mk=(label,run)=>{const b=el('button',label,'width:auto;max-width:100%;white-space:normal');b.type='button';b.className='action';b.onclick=async()=>{if(!live())return;b.disabled=true;try{await run();}catch{if(live()){const p=line('Não foi possível concluir. Tente novamente.');p.setAttribute('role','alert');b.after(p);b.disabled=false;}}};return b;};
+ const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error||r.data!==true)throw Error();};
+ let drawVersion=0;
  async function draw(){
+  const v=++drawVersion;
   const {data,error}=await client.rpc('ibo_discipleship_overview');
-  if(g!==generation||!authorized)return;
+  if(!live()||v!==drawVersion)return;
   body.replaceChildren();
-  if(error||!data){body.append(line('Não foi possível carregar o discipulado.'));return;}
-  body.append(sec('Meu discipulador'),line(profile.discipulador||'Não informado'));
-  body.append(sec('Solicitações recebidas'));
-  if(!(data.invites||[]).length)body.append(line('Nenhuma solicitação recebida.'));
-  for(const inv of data.invites||[]){
-   body.append(line(inv.nome+' indicou você como discípulo(a). Confirma?'));
-   body.append(mk('Confirmar',async()=>{const r=await client.rpc('ibo_discipleship_answer',{p_request:inv.request_id,p_accept:true});if(r.error)throw Error();if(g===generation&&authorized)await load('discipleship');}));
-   body.append(mk('Recusar',async()=>{const r=await client.rpc('ibo_discipleship_answer',{p_request:inv.request_id,p_accept:false});if(r.error)throw Error();await draw();}));
+  if(error||!data){body.append(line('Não foi possível carregar o discipulado.'),mk('Tentar novamente',draw));return;}
+  const intro=el('div',null,'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap');
+  intro.append(line('Crescendo juntos na fé.'),mk('Atualizar',async()=>{if(live())await load('discipleship');}));body.append(intro);
+  const mentor=panel();mentor.append(title('Meu discipulador'),el('strong',profile.discipulador||'Não informado','font-size:19px;overflow-wrap:anywhere;color:#fff'));body.append(mentor);
+  const list=data.disciples||[],accepted=list.filter(d=>d.status==='accepted'),pending=list.filter(d=>d.status==='pending');
+  const grid=el('div',null,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px');
+  function counter(label,items,empty,pendingList){
+   const p=panel(),details=el('details'),summary=el('summary',null,'cursor:pointer;list-style:none;display:grid;gap:6px');
+   summary.append(el('span',String(items.length),'font-size:28px;font-weight:700;color:#fff'),title(label),line('Ver detalhes'));details.append(summary);
+   if(!items.length)details.append(line(empty));
+   for(const d of items){const row=el('div',null,'border-top:1px solid #326579;padding-top:8px;margin-top:8px;display:grid;gap:6px');row.append(line(d.nome+(pendingList?' (aguardando confirmação)':' (confirmado)')));if(pendingList)row.append(mk('Cancelar indicação',async()=>{await rpc('ibo_discipleship_cancel',{p_request:d.request_id});await draw();}));details.append(row);}
+   p.append(details);return p;
   }
-  body.append(sec('Meus discípulos'));
-  const list=data.disciples||[];const accepted=list.filter(d=>d.status==='accepted'),pending=list.filter(d=>d.status==='pending');
-  if(!accepted.length)body.append(line('Nenhum discípulo confirmado ainda.'));
-  for(const d of accepted)body.append(line(d.nome+' (confirmado)'));
-  body.append(sec('Solicitações aguardando confirmação'));
-  if(!pending.length)body.append(line('Nenhuma indicação pendente.'));
-  for(const d of pending){body.append(line(d.nome+' (aguardando confirmação)'));body.append(mk('Cancelar indicação',async()=>{const r=await client.rpc('ibo_discipleship_cancel',{p_request:d.request_id});if(r.error)throw Error();await draw();}));}
-  const lab=document.createElement('label');lab.textContent='Indicar discípulo(a) (digite ao menos 3 letras do nome)';
-  const inp=document.createElement('input');inp.type='search';inp.maxLength=80;lab.append(inp);
-  const res=document.createElement('div');
-  let timer;
-  inp.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(async()=>{
-   const q=inp.value.trim();res.replaceChildren();if(q.length<3)return;
-   const r=await client.rpc('ibo_discipleship_search',{q});if(g!==generation||!authorized)return;
-   if(r.error||!Array.isArray(r.data)){res.append(line('Não foi possível buscar.'));return;}
-   if(!r.data.length){res.append(line('Nenhum membro encontrado.'));return;}
-   for(const m of r.data)res.append(mk('Indicar '+m.nome,async()=>{const x=await client.rpc('ibo_discipleship_request',{p_member:m.id});if(x.error)throw Error();await draw();}));
-  },300);});
-  body.append(lab,res);
-  body.append(line('O membro indicado precisa confirmar. Depois da confirmação, você passa a ser o discipulador no perfil dele.'));
+  grid.append(counter('Meus discípulos',accepted,'Nenhum discípulo confirmado ainda.',false),counter('Aguardando confirmação',pending,'Nenhuma indicação pendente.',true));body.append(grid);
+  const search=panel(),lab=el('label','Indicar discípulo(a)','display:grid;gap:8px;font-weight:600'),inp=el('input');inp.type='search';inp.maxLength=80;inp.placeholder='Buscar membro pelo nome...';lab.append(inp);
+  const res=el('div',null,'display:grid;gap:8px');let timer,searchVersion=0;
+  inp.addEventListener('input',()=>{clearTimeout(timer);const sv=++searchVersion;const q=inp.value.trim();res.replaceChildren();if(q.length<3)return;timer=setTimeout(async()=>{const r=await client.rpc('ibo_discipleship_search',{q});if(!live()||sv!==searchVersion||!inp.isConnected)return;if(r.error||!Array.isArray(r.data)){res.append(line('Não foi possível buscar.'));return;}if(!r.data.length){res.append(line('Nenhum membro encontrado.'));return;}for(const m of r.data)res.append(mk('Indicar '+m.nome,async()=>{await rpc('ibo_discipleship_request',{p_member:m.id});await draw();}));},300);});
+  search.append(lab,line('Digite ao menos 3 letras. O membro indicado precisa confirmar.'),res);body.append(search);
+  const invites=panel();invites.append(title('Solicitações recebidas · '+(data.invites||[]).length));
+  if(!(data.invites||[]).length)invites.append(line('Nenhuma solicitação recebida.'));
+  for(const inv of data.invites||[]){const row=el('div',null,'display:grid;gap:8px;border-top:1px solid #326579;padding-top:8px');row.append(line(inv.nome+' indicou você como discípulo(a). Confirma?'));const actions=el('div',null,'display:flex;flex-wrap:wrap;gap:8px');actions.append(mk('Confirmar',async()=>{await rpc('ibo_discipleship_answer',{p_request:inv.request_id,p_accept:true});if(live())await load('discipleship');}),mk('Recusar',async()=>{await rpc('ibo_discipleship_answer',{p_request:inv.request_id,p_accept:false});await draw();}));row.append(actions);invites.append(row);}
+  body.append(invites);
  }
  await draw();
 }
