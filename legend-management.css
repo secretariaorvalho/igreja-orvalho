@@ -55,3 +55,7 @@ body:has(#links) td{padding:12px;border-bottom:1px solid #ffffff14}
 body:has(#links) tbody tr:nth-child(even) td{background:#0000001f}
 body:has(#links) select{width:100%;min-height:44px;padding:0 12px;background:#062837;color:#f1f8fc;border:1px solid #51889b;border-radius:10px;font:inherit}
 body:has(#links) .panel label{display:grid;gap:6px;margin:10px 0;font-size:14px;color:#cfe4e8}
+body:has(#links) details{margin:12px 0;border:1px solid #326579;border-radius:12px;background:#0000002a;padding:0 14px}
+body:has(#links) details[open]{padding-bottom:12px}
+body:has(#links) summary{cursor:pointer;font-weight:600;padding:14px 0;color:#d8f4f6}
+body:has(#links) details>p{margin:0 0 12px}
