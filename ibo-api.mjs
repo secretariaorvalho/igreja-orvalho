@@ -21,6 +21,7 @@ export function createIboApi(client,{enabled=false}={}){
   editTop:(id,{top,date,endDate,track,city,uf=null,country,servedRoles})=>call('ibo_edit_served_top',{p_id:id,p_top:top,p_date:date,p_end_date:endDate,p_track:track,p_city:city,p_uf:uf,p_country:country,p_roles:servedRoles}),
   deleteTop:id=>call('ibo_delete_served_top',{p_id:id}),
   prayer:()=>call('ibo_my_prayer'),
+  legendPrayer:()=>call('ibo_legend_my_prayer'),
   memberBirthdays:n=>call('ibo_member_birthdays',{p_month:month(n)}),
   legendBirthdays:n=>call('ibo_legend_birthdays',{p_month:month(n)}),
   notifications:()=>call('ibo_my_notifications'),
