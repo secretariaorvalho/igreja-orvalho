@@ -79,3 +79,10 @@ test("reversão não derruba tabelas com histórico",()=>{
  assert.match(rollback,/count\(\*\) from ibo_next\.cell_deletions\)=0/);
  for(const p of ["apaga","cria","edita","le"]) assert.match(rollback,new RegExp(`create policy "celulas: ${p}"`));
 });
+
+test("Central conta pedidos de células pendentes só para administradores",()=>{
+ const i=html.indexOf("jobs.push(['Pedidos de células'");
+ assert.ok(i>0);
+ assert.match(html.slice(i-20,i),/if\(admin\)/);
+ assert.match(html.slice(i,i+300),/ibo_list_cell_requests[\s\S]*status==='pendente'/);
+});

@@ -1493,6 +1493,7 @@
                 if(admin)jobs.push(['Legendários',db.rpc('ibo_legend_pending'),'./legend-management.html']);
                 if(this.can('ma')&&this.can('mv'))jobs.push(['Cadastros de membros',db.from('membros').select('id',{count:'exact',head:true}).is('excluido_em',null).eq('situacao','Aguardando aprovação'),()=>this.verAguardando()]);
                 if(this.can('nd')&&this.can('nv'))jobs.push(['Alterações de ministérios',db.from('ministerio_pedidos').select('id',{count:'exact',head:true}).eq('status','pendente'),()=>this.mudarSecao('ministerios')]);
+                if(admin)jobs.push(['Pedidos de células',db.rpc('ibo_list_cell_requests').then(r=>r.error?r:{data:(Array.isArray(r.data)?r.data:[]).filter(p=>p.status==='pendente')}),()=>this.mudarSecao('celulas')]);
                 if(!jobs.length)return;
                 section.hidden=false;total.textContent='Consultando solicitações...';
                 const results=await Promise.allSettled(jobs.map(j=>j[1]));
