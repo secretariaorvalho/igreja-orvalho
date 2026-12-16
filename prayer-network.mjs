@@ -86,3 +86,14 @@ export function prayerCoverage(people,links){
  const missing=people.filter(p=>incoming.get(p.id)!==1||outgoing.get(p.id)!==1);
  return {missing,total:missing.length,men:missing.filter(p=>p.gender==='Masculino').length,women:missing.filter(p=>p.gender==='Feminino').length};
 }
+
+/** Redistribute one gender; preserve every valid link in the other group. */
+export function redistributeGender(people,links,gender,random=Math.random){
+ if(!['Masculino','Feminino'].includes(gender))throw Error('Gênero inválido');
+ const target=people.filter(p=>p.gender===gender), other=people.filter(p=>p.gender!==gender), ids=new Set(other.map(p=>p.id));
+ const unchanged=links.filter(e=>ids.has(e.from)&&ids.has(e.to));
+ // Do not silently change the other group. If incomplete, require reconciliation first.
+ validate(other,unchanged);
+ const generated=generate(target,random), merged=[...unchanged,...generated.links];
+ validate(people,merged);return {links:merged,waiting:[...generated.waiting,...other.filter(p=>!unchanged.some(e=>e.from===p.id)).map(p=>p.id)]};
+}
