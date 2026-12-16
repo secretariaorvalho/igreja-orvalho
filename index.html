@@ -1624,6 +1624,14 @@
                 }
                 return q;
             },
+            async completarDiscipuladores(rows){
+                const ids=rows.filter(m=>m.discipulador_id&&!m.disc?.nome).map(m=>m.id);
+                if(!ids.length)return;
+                const {data,error}=await db.rpc('ibo_member_discipler_names',{p_ids:ids});
+                if(error)return;
+                const names=new Map((data||[]).map(x=>[String(x.member_id),x.discipler_name]));
+                for(const m of rows)if(names.has(String(m.id)))m.disc={nome:names.get(String(m.id))};
+            },
             async renderMembros() {
                 const token = ++this.tokenMembros;
                 const de = this.pagina * POR_PAGINA;
@@ -1648,6 +1656,8 @@
                     return;
                 }
 
+                await this.completarDiscipuladores(data);
+                if(token!==this.tokenMembros)return;
                 const total = count || 0;
                 document.getElementById('contagem-filtros-membros').textContent=total+' cadastro'+(total===1?' encontrado':'s encontrados');
                 const tbody = document.getElementById('tabela-membros');
@@ -2538,6 +2548,7 @@
                     }
                     if (todos.length === 0) { this.toast('Não há membros para exportar com este filtro.', true); return; }
 
+                    for(let i=0;i<todos.length;i+=200)await this.completarDiscipuladores(todos.slice(i,i+200));
                     const linhas = todos.map(m => [
                         m.nome || '',
                         m.telefone || '',
