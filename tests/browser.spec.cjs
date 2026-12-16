@@ -65,3 +65,35 @@ test('Legendarios ministry leader can use direct registration and role catalog',
  expect(errors).toEqual([]);
  await context.close();
 });
+
+
+test('Secretaria synthetic session: effective menu permissions on desktop and mobile',async({browser})=>{
+ const base={tier:'common',permissions:['mv','mc','me','ma','vv','ve','vt','av','cv','ce','nv','np','ev'],admin:false,merge:false,links:true,legend:false,prayer:{church:false,legend:false},content_church:false,content_legend:false,stats_legend:false};
+ for(const scenario of [
+ {name:'default',access:base},
+ {name:'override',access:{...base,permissions:base.permissions.filter(p=>p!=='mv'),links:false,merge:true,content_church:true,prayer:{church:true,legend:false}}},
+ {name:'invalid',access:null}
+ ]){
+ const context=await browser.newContext({serviceWorkers:'block'});
+ const mock='window.supabase={createClient:()=>{const access='+JSON.stringify(scenario.access)+';const user={id:"secretaria-synthetic",email:"secretaria@example.invalid"};const chain=()=>new Proxy({then:(resolve)=>resolve({data:[],count:0,error:null}),maybeSingle:async()=>({data:{papel:"secretaria",nome:"Secretaria Teste",celula_id:null},error:null})},{get:(o,k)=>k in o?o[k]:()=>chain()});return {auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange:()=>({})},rpc:async(name)=>({data:name==="ibo_management_menu_access"?access:[],error:null}),from:()=>chain()}}}';
+ await context.route('https://**/*',r=>r.fulfill({status:200,contentType:'application/javascript',body:mock}));
+ const page=await context.newPage();await page.goto('http://127.0.0.1:8765/index.html');
+ if(!scenario.access){await expect(page.locator('#app-container')).toBeHidden();await expect(page.locator('#tela-pendente')).toBeVisible();await context.close();continue;}
+ await expect(page.locator('#app-container')).toBeVisible();
+ for(const surface of ['desktop','mobile']){
+ const nav=page.locator('[data-nav-surface="'+surface+'"]');
+ const hidden=async(sel,value)=>expect(await nav.locator(sel).evaluateAll(nodes=>nodes.map(n=>n.hidden))).toEqual([value]);
+ await hidden('[data-nav-group="administracao"]',true);
+ await hidden('[data-legend-manage]',true);
+ await hidden('[data-stats-legend]',true);
+ await hidden('[data-secao="membros"]',scenario.name==='override');
+ await hidden('[data-link-review]',scenario.name==='override');
+ await hidden('[data-member-merge]',scenario.name!=='override');
+ await hidden('[data-nav-group="comunicacao"]',scenario.name!=='override');
+ await hidden('[data-prayer-church]',scenario.name!=='override');
+ await hidden('[data-prayer-legend]',true);
+ await hidden('[data-secao="lixeira"]',true);
+ }
+ await context.close();
+ }
+});
