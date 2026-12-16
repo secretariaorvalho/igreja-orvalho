@@ -2523,7 +2523,7 @@
                 const admin = this.can('nd');
                 const podePedir = admin || this.can('np');
                 const [{ data, error }, ped] = await Promise.all([
-                    db.from('ministerios').select('nome,lider_id,vice_lider_id,lider:lider_id(nome,situacao,excluido_em),vice:vice_lider_id(nome,situacao,excluido_em)').order('nome'),
+                    db.rpc('ibo_ministerios_overview').then(r => ({ data: r.data, error: r.error })),
                     db.from('ministerio_pedidos').select('*').order('pedido_em', { ascending: false }).limit(60)
                 ]);
                 if (error) { this.toast('Erro ao carregar os ministérios.', true); return; }
@@ -2551,10 +2551,10 @@
 
                 const tbody = document.getElementById('tabela-ministerios');
                 const msgVazia = document.getElementById('mensagem-vazia-ministerios');
-                const lista = [{ nome: 'Nenhum' }, ...data.filter(x => x.nome !== 'Nenhum')];
+                const lista = [data.find(x => x.nome === 'Nenhum') || { nome: 'Nenhum' }, ...data.filter(x => x.nome !== 'Nenhum')];
 
                 const contagens = await Promise.all(lista.map(x =>
-                    db.from('membros').select('id', { count: 'exact', head: true }).eq('ministerio', x.nome).is('excluido_em', null)));
+                    Promise.resolve({ count: x.total ?? 0 })));
                 if (this.secaoAtual !== 'ministerios') return;
 
                 this.ministeriosTela = lista.map((x, i) => ({ nome: x.nome, lider_id: x.lider_id, lider: x.lider, vice_lider_id: x.vice_lider_id, vice: x.vice, total: contagens[i].count ?? 0 }));
