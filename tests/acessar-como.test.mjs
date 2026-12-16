@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {viewSections,scopeType} from '../acessar-como-model.mjs';
+const v={mode:'read_only',role:'vice_lider_depto',type:'dept',permissions:['dept.members.read','dept.birthdays.read','dept.stats.read'],membership_write:false,content:false};
+test('vice only sees granted sections',()=>assert.deepEqual(viewSections(v).map(x=>x[0]),['members','birthdays','stats']));
+test('leader has allowed management and content',()=>assert.deepEqual(viewSections({...v,role:'lider_depto',membership_write:true,content:true}).map(x=>x[0]),['members','membership','announcement','devotional','birthdays','stats']));
+test('invalid modes and roles fail closed',()=>{assert.deepEqual(viewSections({...v,mode:'write'}),[]);assert.deepEqual(viewSections({...v,role:'admin'}),[])});
+test('scope selector distinguishes roles',()=>{assert.equal(scopeType('lider'),'cell');assert.equal(scopeType('vice_lider_depto'),'dept');assert.equal(scopeType('member'),null)});
