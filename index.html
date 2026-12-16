@@ -1240,23 +1240,25 @@
                 const { data: perfil, error } = await db
                     .from('perfis').select('papel,nome,celula_id').eq('user_id', usuario.id).maybeSingle();
 
-                if (error || !perfil || perfil.papel === 'pendente') {
+                if (error || !perfil) {
                     this.mostrarTela('pendente');
                     return;
                 }
 
                 const menu=await db.rpc('ibo_management_menu_access');
                 const {data: verifiedUser,error: verifiedError}=await db.auth.getUser();
-                const access=menu.data;
+                let access=menu.data;
                 if(menu.error||!access||!Array.isArray(access.permissions)||!['common','admin','general'].includes(access.tier)||verifiedError||verifiedUser?.user?.id!==usuario.id){this.perfil=null;this.perms=new Set();this.mostrarTela('pendente');return;}
-                this.perfil={id:usuario.id,email:usuario.email,papel:perfil.papel,nome:perfil.nome,celula_id:perfil.celula_id||null,tier:access.tier,menuAccess:access,legendManage:access.legend===true,prayerManage:access.prayer?.church===true||access.prayer?.legend===true,prayerChurch:access.prayer?.church===true,prayerLegend:access.prayer?.legend===true};
+                const scopedOnly=perfil.papel==='pendente';
+                if(scopedOnly){if(access.tier!=='common'||!Array.isArray(access.content_segments)||!access.content_segments.length){this.perfil=null;this.perms=new Set();this.mostrarTela('pendente');return;}access={tier:'common',permissions:[],content_segments:access.content_segments};}
+                this.perfil={scopedOnly,id:usuario.id,email:usuario.email,papel:perfil.papel,nome:perfil.nome,celula_id:perfil.celula_id||null,tier:access.tier,menuAccess:access,legendManage:access.legend===true,prayerManage:access.prayer?.church===true||access.prayer?.legend===true,prayerChurch:access.prayer?.church===true,prayerLegend:access.prayer?.legend===true};
                 this.perms=new Set(access.permissions);
                 this.aplicarPermissoes();
                 document.getElementById('menu-papel').textContent = this.perfil.tier === 'general' ? 'Administrador Geral' : this.perfil.tier === 'admin' ? 'Administrador' : (ROTULOS_PAPEL[perfil.papel] || 'Gestão');
                 document.getElementById('menu-rodape').textContent = `${perfil.nome ? perfil.nome + ' · ' : ''}${usuario.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[perfil.papel]}`;
 
                 this.mostrarTela('app');
-                await this.carregarListas();
+                if(!scopedOnly)await this.carregarListas();
                 this.mudarSecao('painel');
             },
 
@@ -1518,6 +1520,10 @@
                 total.textContent=(incomplete?'Pelo menos ':'')+sum+(sum===1?' solicitação pendente':' solicitações pendentes')+' (conta solicitações, não pessoas; Novos usuários mostra pessoas e não entra na soma)'+(incomplete?' · Algumas filas indisponíveis.':'')+'.';
             },
             async renderPainel() {
+                const home=document.getElementById('painel');let scoped=home.querySelector('[data-scoped-content-home]');
+                if(!scoped){scoped=document.createElement('section');scoped.dataset.scopedContentHome='';scoped.className='secao-lista';const heading=document.createElement('h2');heading.textContent='Comunicação da minha liderança';const description=document.createElement('p');description.textContent='Publique apenas para os públicos autorizados.';scoped.append(heading,description);for(const [kind,label] of [['announcement','Comunicados'],['devotional','Devocionais']]){const link=document.createElement('a');link.className='botao botao-secundario';link.href='./content-management.html?kind='+kind;link.textContent=label;scoped.append(link);}home.prepend(scoped);}
+                if(this.perfil?.scopedOnly){for(const child of home.children){if(child!==scoped){if(!child.hidden)child.dataset.scopedHide='1';child.hidden=true;}}scoped.hidden=false;return;}
+                scoped.hidden=true;for(const child of home.querySelectorAll('[data-scoped-hide]')){child.hidden=false;delete child.dataset.scopedHide;}
                 this.renderSolicitacoes();
                 const [resumo, recentes] = await Promise.all([
                     db.rpc('resumo_painel'),
