@@ -95,6 +95,8 @@
     </style>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./public-registration.css">
+<link rel="stylesheet" href="./password-toggle.css">
+<script src="./password-toggle.js" defer></script>
 </head>
 <body class="ibo-public-registration">
     <div class="card">
@@ -117,10 +119,18 @@
             </div>
 
             <div class="form-grupo">
-                <label for="email">E-mail (opcional)</label>
-                <input type="email" id="email" maxlength="120" autocomplete="email" inputmode="email">
+                <label for="email">E-mail de acesso *</label>
+                <input type="email" id="email" required maxlength="120" autocomplete="email" inputmode="email">
             </div>
 
+            <fieldset class="endereco-grupo">
+                <legend>Crie seu acesso ao aplicativo</legend>
+                <p>Escolha sua senha. O acesso só será liberado após a aprovação da Gestão.</p>
+                <div class="form-grupo"><label for="member-password">Senha *</label><input id="member-password" type="password" minlength="8" autocomplete="new-password" required></div>
+                <div class="form-grupo"><label for="member-confirmation">Confirme a senha *</label><input id="member-confirmation" type="password" minlength="8" autocomplete="new-password" required></div>
+                <label><input type="checkbox" id="existing-account"> Já tenho conta no aplicativo (usar minha senha atual)</label>
+                <p><a href="./portal.html">Esqueci minha senha</a></p>
+            </fieldset>
             <div class="form-grupo">
                 <label for="nascimento">Data de nascimento *</label>
                 <input type="date" id="nascimento" required>
@@ -215,6 +225,18 @@
         const SUPABASE_KEY = 'sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr';
         const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ibo-public-registration"}});
 
+        const accessClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let submissionBusy = false;
+        let createdEmail = '';
+        let savedMember = false;
+        const existingAccount = document.getElementById('existing-account');
+        existingAccount.addEventListener('change', () => {
+            const confirmation = document.getElementById('member-confirmation');
+            confirmation.required = !existingAccount.checked;
+            confirmation.closest('.form-grupo').hidden = existingAccount.checked;
+            confirmation.value = '';
+            document.getElementById('member-password').autocomplete = existingAccount.checked ? 'current-password' : 'new-password';
+        });
         const INTERVALO_MIN_MS = 30000; // 30s entre envios do mesmo aparelho
 
         // Versão do termo de consentimento exibido nesta página.
@@ -270,6 +292,7 @@
 
         async function enviar(event) {
             event.preventDefault();
+            if (submissionBusy) return;
             const erro = document.getElementById('erro');
             erro.textContent = '';
 
@@ -320,10 +343,14 @@
             if (endereco.length > 200) { erro.textContent = 'Endereço muito longo. Abrevie sem perder informações.'; return; }
             const ministerioEscolha = document.getElementById('ministerio').value;
             const email = document.getElementById('email').value.trim();
-            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
                 erro.textContent = 'Confira o e-mail digitado.';
                 return;
             }
+            const password = document.getElementById('member-password').value;
+            const confirmation = document.getElementById('member-confirmation').value;
+            if (password.length < 8) { erro.textContent = 'Informe uma senha com pelo menos 8 caracteres.'; return; }
+            if (!existingAccount.checked && password !== confirmation) { erro.textContent = 'As senhas não coincidem.'; return; }
             if (!document.getElementById('consentimento').checked) {
                 erro.textContent = 'Marque a autorização para enviar o cadastro.';
                 return;
@@ -334,9 +361,27 @@
             }
 
             const btn = document.getElementById('btn-enviar');
+            submissionBusy = true;
             btn.disabled = true;
-            btn.textContent = 'Enviando...';
-
+            btn.textContent = 'Criando acesso...';
+            try {
+            if (createdEmail !== email.toLowerCase()) {
+                const current = await accessClient.auth.getUser();
+                if (current.data?.user && current.data.user.email?.toLowerCase() !== email.toLowerCase()) {
+                    erro.textContent = 'Existe outra conta conectada neste aparelho. Saia pelo Portal antes de continuar.';
+                    return;
+                }
+                const result = existingAccount.checked
+                    ? await accessClient.auth.signInWithPassword({email,password})
+                    : await accessClient.auth.signUp({email,password,options:{data:{registration_journey:'membro'},emailRedirectTo:new URL('./solicitar-acesso.html',location.href).href}});
+                if (result.error || (!existingAccount.checked && Array.isArray(result.data?.user?.identities) && result.data.user.identities.length === 0)) {
+                    erro.textContent = 'Não foi possível criar ou acessar a conta. Se já possui cadastro, marque a opção de conta existente e informe sua senha. Confira também o e-mail.';
+                    return;
+                }
+                createdEmail = email.toLowerCase();
+            }
+            btn.textContent = 'Enviando cadastro...';
+            if (!savedMember) {
             const { error } = await db.from('membros').insert({
                 nome,
                 membro_preexistente: document.getElementById('membro-preexistente').value === 'sim',
@@ -362,18 +407,33 @@
                 consentimento_versao: TERMO_VERSAO // o servidor carimba a data e hora do aceite
             });
 
-            btn.disabled = false;
-            btn.textContent = 'Enviar cadastro';
-
             if (error) {
                 erro.textContent = 'Não foi possível enviar agora. Tente novamente em instantes.';
                 return;
             }
+            savedMember = true;
             marcarEnvio();
+            }
             // Keep the continuation in this tab only, never in a URL or persistent storage.
             try { sessionStorage.setItem('ibo-member-continuation',JSON.stringify({name:nome,birth:val('nascimento'),phone:val('telefone'),email,expires:Date.now()+30*60*1000})); } catch {}
-            if (COM_LEGENDARIO) { location.href = './cadastro-legendario.html?via=cadastro'; return; }
-            mostrarSucesso();
+            if (COM_LEGENDARIO) {
+                document.getElementById('member-password').value = '';
+                document.getElementById('member-confirmation').value = '';
+                lembrarEnvio();
+                location.href = './cadastro-legendario.html?via=cadastro'; return;
+            }
+            document.getElementById('member-password').value = '';
+            document.getElementById('member-confirmation').value = '';
+            lembrarEnvio();
+            if (!COM_LEGENDARIO) location.href = './solicitar-acesso.html?via=cadastro';
+            else mostrarSucesso();
+            } catch {
+                erro.textContent = 'Não foi possível concluir o cadastro. Confira sua conexão e tente novamente.';
+            } finally {
+                submissionBusy = false;
+                btn.disabled = false;
+                btn.textContent = 'Enviar cadastro';
+            }
         }
 
         // Lembra, só neste aparelho, que o cadastro já foi enviado, para não voltar ao formulário vazio
@@ -399,7 +459,9 @@
 
         function novoCadastro() {
             try { localStorage.removeItem(CHAVE_ENVIADO); } catch (e) {}
+            createdEmail = ''; savedMember = false;
             document.getElementById('form').reset();
+            existingAccount.dispatchEvent(new Event('change'));
             document.getElementById('form').hidden = false;
             document.getElementById('sucesso').hidden = true;
         }
