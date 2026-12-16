@@ -2715,9 +2715,7 @@
 
             // ---------- Células ----------
             async renderCelulas() {
-                const { data, error } = await db.from('celulas')
-                    .select('*, lider:lider_id(nome), vice:vice_lider_id(nome), anfitriao:anfitriao_id(nome)')
-                    .order('nome');
+                let { data, error } = await db.rpc('ibo_celulas_overview'); if (error || !Array.isArray(data)) { ({ data, error } = await db.from('celulas').select('*, lider:lider_id(nome), vice:vice_lider_id(nome), anfitriao:anfitriao_id(nome)').order('nome')); }
                 if (error) { this.toast('Erro ao carregar as células.', true); return; }
 
                 const tbody = document.getElementById('tabela-celulas');
@@ -2729,8 +2727,7 @@
                 }
                 msgVazia.textContent = '';
 
-                const contagens = await Promise.all(data.map(c =>
-                    db.from('membros').select('id', { count: 'exact', head: true }).eq('celula_id', c.id).is('excluido_em', null)));
+                const contagens = await Promise.all(data.map(c => c.total !== undefined ? Promise.resolve({ count: c.total }) : db.from('membros').select('id', { count: 'exact', head: true }).eq('celula_id', c.id).is('excluido_em', null)));
                 if (this.secaoAtual !== 'celulas') return;
 
                 tbody.innerHTML = data.map((c, i) => {
@@ -2797,9 +2794,7 @@
                 const btn = document.getElementById('btn-salvar-celula');
                 btn.disabled = true;
                 btn.textContent = 'Salvando...';
-                const { error } = this.celulaEditando
-                    ? await db.from('celulas').update(dados).eq('id', this.celulaEditando.id)
-                    : await db.from('celulas').insert(dados);
+                let { error, data: salvo } = this.celulaEditando ? await db.from('celulas').update(dados).eq('id', this.celulaEditando.id).select('id') : await db.from('celulas').insert(dados); if (!error && this.celulaEditando && !(salvo && salvo.length)) error = { message: 'sem permissao' };
                 btn.disabled = false;
                 btn.textContent = 'Salvar';
 
