@@ -709,7 +709,8 @@
                 <div id="celulas" class="abas">
                     <div class="secao-lista">
                         <h2>Células</h2>
-                        <div style="margin-bottom:16px"><button class="botao botao-primario" data-perm="ce" hidden onclick="app.abrirNovaCelula()">+ Nova célula</button></div>
+                        <div style="margin-bottom:16px"><button class="botao botao-primario" id="btn-nova-celula" hidden onclick="app.abrirNovaCelula()">+ Nova célula</button></div>
+                        <div id="pedidos-celulas" style="margin-bottom:16px"></div>
                         <div class="tabela-container">
                             <table>
                                 <thead>
@@ -968,6 +969,7 @@
                 <button class="fechar-modal" type="button" onclick="app.fecharModalCelula()" aria-label="Fechar">×</button>
             </div>
             <form id="form-celula-dados" onsubmit="app.salvarCelula(event)" autocomplete="off">
+                <div id="celula-aviso" class="aviso-aprovacao" style="display:none"></div>
                 <div class="form-grupo">
                     <label>Nome da célula *</label>
                     <input type="text" id="celula-nome" required minlength="2" maxlength="120">
@@ -1372,6 +1374,8 @@
 
             can(codigo) {
                 if (!this.perfil) return false;
+                // Administrar células vem da hierarquia real do banco (tier), não das permissões legadas ce e cd
+                if (codigo === 'ce' || codigo === 'cd') return this.ehAdminCelulas();
                 if (this.perfil.papel === 'admin') return true;
                 return !!(this.perms && this.perms.has(codigo));
             },
@@ -2714,9 +2718,31 @@
             },
 
             // ---------- Células ----------
+            // Criar, editar, excluir e decidir pedidos: só Administrador Geral e Administrador (hierarquia real, tier do banco).
+            // Líder e vice-líder apenas enviam pedidos; o banco confere o vínculo, a aprovação e a versão (atualizado_em).
+            ehAdminCelulas() { return ['general', 'admin'].includes(this.perfil?.tier); },
+
+            msgErroCelula(error, padrao) {
+                const m = error && error.message ? String(error.message) : '';
+                return m && !/^(permission|new row|JWT|duplicate|invalid input|function|relation|column)/i.test(m) ? m : padrao;
+            },
+
+            avisoCelula(texto) {
+                const el = document.getElementById('celula-aviso');
+                el.textContent = texto || '';
+                el.style.display = texto ? 'block' : 'none';
+            },
+
             async renderCelulas() {
                 let { data, error } = await db.rpc('ibo_celulas_overview'); if (error || !Array.isArray(data)) { ({ data, error } = await db.from('celulas').select('*, lider:lider_id(nome), vice:vice_lider_id(nome), anfitriao:anfitriao_id(nome)').order('nome')); }
                 if (error) { this.toast('Erro ao carregar as células.', true); return; }
+
+                const admin = this.ehAdminCelulas();
+                this.celulasCache = {}; data.forEach(c => { this.celulasCache[c.id] = c; });
+                const btnNova = document.getElementById('btn-nova-celula');
+                btnNova.hidden = !(admin || data.some(c => c.pode_solicitar));
+                btnNova.textContent = admin ? '+ Nova célula' : '+ Solicitar nova célula';
+                this.renderPedidosCelulas();
 
                 const tbody = document.getElementById('tabela-celulas');
                 const msgVazia = document.getElementById('mensagem-vazia-celulas');
@@ -2732,9 +2758,12 @@
 
                 tbody.innerHTML = data.map((c, i) => {
                     const quando = [c.dia, c.horario ? c.horario.substring(0, 5) : ''].filter(Boolean).join(' às ');
+                    const selo = c.pedido && c.pedido.status === 'pendente' ? ' <small>(pedido pendente)</small>'
+                        : c.pedido && c.pedido.status === 'rejeitado' ? ' <small>(pedido rejeitado)</small>'
+                        : (admin && c.pedidos_pendentes ? ` <small>(${Number(c.pedidos_pendentes)} pedido(s))</small>` : '');
                     return `
                     <tr>
-                        <td class="col-nome" data-label="Nome"><span class="nome-clicavel" onclick="app.abrirCelula(${Number(c.id)})">${esc(c.nome)}</span></td>
+                        <td class="col-nome" data-label="Nome"><span class="nome-clicavel" onclick="app.abrirCelula(${Number(c.id)})">${esc(c.nome)}</span>${selo}</td>
                         <td data-label="Dia e horário">${esc(quando) || '—'}</td>
                         <td data-label="Endereço">${esc(c.endereco) || '—'}</td>
                         <td data-label="Líder">${esc(c.lider && c.lider.nome) || '—'}</td>
@@ -2745,16 +2774,61 @@
                 }).join('');
             },
 
+            async renderPedidosCelulas() {
+                const box = document.getElementById('pedidos-celulas');
+                if (!box) return;
+                const { data, error } = await db.rpc('ibo_list_cell_requests');
+                if (error || !Array.isArray(data)) { box.innerHTML = ''; return; }
+                if (this.secaoAtual !== 'celulas') return;
+                const admin = this.ehAdminCelulas();
+                const lista = admin ? data.filter(p => p.status === 'pendente') : data.slice(0, 10);
+                if (!lista.length) { box.innerHTML = ''; return; }
+                if (!this.mapaMembros) await this.carregarListas();
+                const rotulos = { nome: 'Nome', endereco: 'Endereço', dia: 'Dia', horario: 'Horário', anfitriao_id: 'Anfitrião' };
+                const valor = (k, x) => (x === null || x === undefined || x === '') ? '—' : (k === 'anfitriao_id' ? ((this.mapaMembros && this.mapaMembros[x]) || `#${x}`) : x);
+                const mudancas = p => Object.keys(p.proposto || {}).filter(k => rotulos[k]).map(k => p.tipo === 'edit'
+                    ? `${rotulos[k]}: ${esc(valor(k, p.anterior && p.anterior[k]))} → ${esc(valor(k, p.proposto[k]))}`
+                    : `${rotulos[k]}: ${esc(valor(k, p.proposto[k]))}`).join('<br>');
+                const situacao = p => p.status === 'pendente' ? 'Aguardando aprovação' : p.status === 'aprovado' ? 'Aprovado' : `Rejeitado: ${esc(p.motivo_rejeicao || '')}`;
+                box.innerHTML = `<h3 style="margin:0 0 10px">${admin ? 'Pedidos de células aguardando decisão' : 'Meus pedidos de células'}</h3>` + lista.map(p => `
+                    <div class="aviso-aprovacao">
+                        <div><strong>${p.tipo === 'create' ? 'Nova célula' : 'Alteração'} · ${esc(p.cell_nome)}</strong>${admin ? ` · ${esc(p.solicitante || '—')}` : ''}<br>${mudancas(p)}${admin ? '' : `<br><em>${situacao(p)}</em>`}</div>
+                        ${admin && p.status === 'pendente' ? `<div>
+                            <button class="botao botao-pequeno botao-primario" onclick="app.decidirPedidoCelula(${Number(p.id)},'approve')">Aprovar</button>
+                            <button class="botao botao-pequeno botao-secundario" onclick="app.decidirPedidoCelula(${Number(p.id)},'reject')">Rejeitar</button>
+                        </div>` : ''}
+                    </div>`).join('');
+            },
+
+            async decidirPedidoCelula(id, decisao) {
+                if (!this.ehAdminCelulas()) return;
+                let motivo = null;
+                if (decisao === 'reject') {
+                    motivo = prompt('Motivo da rejeição (obrigatório, o líder vai ver este texto):');
+                    if (motivo === null) return;
+                    if (motivo.trim().length < 3) { this.toast('Informe o motivo da rejeição.', true); return; }
+                } else if (!confirm('Aprovar este pedido? A alteração será aplicada na célula agora.')) return;
+                const { error } = await db.rpc('ibo_decide_cell_request', { p_id: id, p_decision: decisao, p_reason: motivo });
+                if (error) { this.toast(this.msgErroCelula(error, 'Não foi possível registrar a decisão.'), true); this.renderizarSecaoAtual(); return; }
+                this.toast(decisao === 'approve' ? 'Pedido aprovado e aplicado.' : 'Pedido rejeitado.');
+                this.renderizarSecaoAtual();
+            },
+
             async abrirNovaCelula() {
                 if (!(await this.carregarListas())) return;
+                const admin = this.ehAdminCelulas();
                 this.celulaEditando = null;
-                document.getElementById('modal-celula-titulo').textContent = 'Nova célula';
+                document.getElementById('modal-celula-titulo').textContent = admin ? 'Nova célula' : 'Solicitar nova célula';
                 document.getElementById('form-celula-dados').reset();
                 ['celula-lider', 'celula-vice', 'celula-anfitriao'].forEach(id => {
                     document.getElementById(id).innerHTML = this.opcoesMembros(null, null);
                 });
+                this.avisoCelula(admin ? '' : 'Seu pedido será analisado por um administrador. Você será o líder da nova célula.');
                 document.getElementById('btn-excluir-celula').hidden = true;
                 this.travarCampos('form-celula-dados', 'btn-salvar-celula', true);
+                document.getElementById('celula-lider').disabled = !admin;
+                document.getElementById('celula-vice').disabled = !admin;
+                document.getElementById('btn-salvar-celula').textContent = admin ? 'Salvar' : 'Enviar pedido';
                 document.getElementById('modal-celula').classList.add('aberto');
             },
 
@@ -2763,8 +2837,13 @@
                 if (error || !c) { this.toast('Não foi possível abrir a célula.', true); return; }
                 if (!(await this.carregarListas())) return;
 
+                const admin = this.ehAdminCelulas();
+                const info = (this.celulasCache && this.celulasCache[id]) || {};
+                const pedido = info.pedido || null;
+                const pendente = !!(pedido && pedido.status === 'pendente');
+                const podePedir = !admin && info.pode_solicitar === true;
                 this.celulaEditando = c;
-                document.getElementById('modal-celula-titulo').textContent = 'Editar célula';
+                document.getElementById('modal-celula-titulo').textContent = admin ? 'Editar célula' : podePedir ? 'Solicitar alteração' : 'Célula';
                 document.getElementById('celula-nome').value = c.nome;
                 document.getElementById('celula-endereco').value = c.endereco || '';
                 document.getElementById('celula-dia').value = c.dia || '';
@@ -2772,8 +2851,13 @@
                 document.getElementById('celula-lider').innerHTML = this.opcoesMembros(c.lider_id, null);
                 document.getElementById('celula-vice').innerHTML = this.opcoesMembros(c.vice_lider_id, null);
                 document.getElementById('celula-anfitriao').innerHTML = this.opcoesMembros(c.anfitriao_id, null);
-                document.getElementById('btn-excluir-celula').hidden = !this.can('cd');
-                this.travarCampos('form-celula-dados', 'btn-salvar-celula', this.can('ce'));
+                document.getElementById('btn-excluir-celula').hidden = !admin;
+                this.travarCampos('form-celula-dados', 'btn-salvar-celula', admin || (podePedir && !pendente));
+                if (!admin) { document.getElementById('celula-lider').disabled = true; document.getElementById('celula-vice').disabled = true; }
+                document.getElementById('btn-salvar-celula').textContent = admin ? 'Salvar' : 'Enviar pedido';
+                this.avisoCelula(admin ? '' : pendente ? 'Há um pedido de alteração aguardando aprovação de um administrador.'
+                    : pedido && pedido.status === 'rejeitado' ? `Seu último pedido foi rejeitado. Motivo: ${pedido.motivo_rejeicao || 'não informado'}`
+                    : podePedir ? 'Sua alteração só vale depois da aprovação de um administrador.' : '');
                 document.getElementById('modal-celula').classList.add('aberto');
             },
 
@@ -2781,34 +2865,45 @@
                 event.preventDefault();
                 const v = id => document.getElementById(id).value.trim();
                 const num = id => { const x = v(id); return x ? Number(x) : null; };
+                const admin = this.ehAdminCelulas();
                 const dados = {
                     nome: v('celula-nome'),
                     endereco: v('celula-endereco') || null,
                     dia: v('celula-dia') || null,
                     horario: v('celula-horario') || null,
-                    lider_id: num('celula-lider'),
-                    vice_lider_id: num('celula-vice'),
                     anfitriao_id: num('celula-anfitriao')
                 };
+                if (admin) { dados.lider_id = num('celula-lider'); dados.vice_lider_id = num('celula-vice'); }
+                const editando = this.celulaEditando;
 
                 const btn = document.getElementById('btn-salvar-celula');
                 btn.disabled = true;
                 btn.textContent = 'Salvando...';
-                let { error, data: salvo } = this.celulaEditando ? await db.from('celulas').update(dados).eq('id', this.celulaEditando.id).select('id') : await db.from('celulas').insert(dados); if (!error && this.celulaEditando && !(salvo && salvo.length)) error = { message: 'sem permissao' };
+                const { error } = admin
+                    ? await db.rpc('ibo_admin_save_cell', { p_id: editando ? editando.id : null, p_data: dados, p_expected: editando ? editando.atualizado_em : null })
+                    : await db.rpc('ibo_submit_cell_request', { p_cell: editando ? editando.id : null, p_data: dados });
                 btn.disabled = false;
-                btn.textContent = 'Salvar';
+                btn.textContent = admin ? 'Salvar' : 'Enviar pedido';
 
-                if (error) { this.toast('Não foi possível salvar a célula. Verifique os dados. Se você é líder, escolha você mesmo como líder ou vice-líder.', true); return; }
+                if (error) { this.toast(this.msgErroCelula(error, 'Não foi possível salvar a célula. Verifique os dados.'), true); return; }
                 this.fecharModalCelula();
-                this.toast('Célula salva.');
+                this.toast(admin ? 'Célula salva.' : 'Pedido enviado para aprovação de um administrador.');
                 this.renderizarSecaoAtual();
             },
 
             async excluirCelula() {
-                if (!this.celulaEditando || !this.can('cd')) return;
-                if (!confirm(`Excluir a célula "${this.celulaEditando.nome}"? Os membros ligados a ela ficarão sem célula.`)) return;
-                const { error } = await db.from('celulas').delete().eq('id', this.celulaEditando.id);
-                if (error) { this.toast('Não foi possível excluir a célula.', true); return; }
+                if (!this.celulaEditando || !this.ehAdminCelulas()) return;
+                const id = this.celulaEditando.id;
+                const { data: p, error: erroPrevia } = await db.rpc('ibo_cell_delete_preview', { p_id: id });
+                if (erroPrevia || !p) { this.toast(this.msgErroCelula(erroPrevia, 'Não foi possível verificar o impacto da exclusão.'), true); return; }
+                const linhas = [`Excluir a célula "${p.nome}"?`, '', `${p.membros_total} cadastro(s) de membros ficarão sem célula (${p.membros_ativos} ativo(s)).`];
+                if (p.perfis) linhas.push(`${p.perfis} acesso(s) de usuário perderão o vínculo com a célula.`);
+                if (p.lider || p.vice || p.anfitriao) linhas.push('Líder, vice-líder e anfitrião deixam de estar ligados a ela.');
+                if (p.pedidos_pendentes) linhas.push(`${p.pedidos_pendentes} pedido(s) pendente(s) serão encerrados.`);
+                linhas.push('', 'Os vínculos anteriores ficam guardados para uma eventual restauração.');
+                if (!confirm(linhas.join('\n'))) return;
+                const { data: r, error } = await db.rpc('ibo_admin_delete_cell', { p_id: id, p_expected: p.atualizado_em });
+                if (error || !r || !r.id) { this.toast(this.msgErroCelula(error, 'Não foi possível excluir a célula.'), true); return; }
                 this.fecharModalCelula();
                 this.toast('Célula excluída.');
                 this.renderizarSecaoAtual();
