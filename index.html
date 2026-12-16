@@ -82,6 +82,17 @@
         .logo-texto h2 { font-size: 13px; font-weight: 700; line-height: 1.2; letter-spacing: 0.3px; }
         .logo-texto p { font-size: 11px; opacity: 0.7; margin-top: 2px; }
         .menu-itens { list-style: none; }
+.nav-tree ul{list-style:none;padding-left:12px;border-left:1px solid #ffffff25;margin-left:12px}
+.nav-tree summary{cursor:pointer;padding:11px 14px;font-size:13px;font-weight:650;color:var(--cor-texto-luz);border-radius:6px}
+.nav-tree summary:hover{background:#ffffff12}
+.nav-tree a.menu-item{display:block;text-decoration:none}
+.nav-tree [hidden]{display:none!important}
+.nav-tree .nav-group details[open]>summary{color:var(--cor-branco)}
+.nav-tree .menu-item{overflow-wrap:anywhere}
+.lista-mais .nav-tree{padding:0}
+.lista-mais .nav-tree summary,.lista-mais .nav-tree .menu-item{font-size:15px;padding:14px}
+.menu-lateral{overflow-y:auto}
+#estatistica-igreja[hidden],#estatistica-legendarios[hidden]{display:none!important}
         .menu-item {
             padding: 11px 14px; margin: 4px 0; border-radius: 6px;
             cursor: pointer; font-size: 13px; transition: all 0.3s;
@@ -511,24 +522,13 @@
                     <p id="menu-papel">Gestão</p>
                 </div>
             </div>
-            <ul class="menu-itens">
-                <li class="menu-item ativo" data-secao="painel">Painel</li>
-                <li class="menu-item" data-secao="membros" data-perm="mv">Membros</li>
-                <li class="menu-item" data-secao="visitantes" data-perm="vv">Visitantes</li>
-                <li class="menu-item" data-secao="aniversariantes" data-perm="av">Aniversariantes</li>
-                <li class="menu-item" data-secao="celulas" data-perm="cv">Células</li>
-                <li class="menu-item" data-secao="ministerios" data-perm="nv">Ministérios</li>
-                <li class="menu-item" data-secao="estatisticas" data-perm="ev">Estatísticas</li>
-                <li class="menu-separador"></li>
-                <li class="menu-item" data-secao="lixeira" data-perm="lx">Lixeira</li>
-                <li class="menu-item" data-secao="usuarios" data-admin hidden>Usuários</li>
-                <li class="menu-item" data-secao="acessos" data-admin hidden>Acessos</li>
-                <li data-content-admin hidden><a class="menu-item" style="display:block;text-decoration:none" href="./content-management.html">Agenda e comunicação</a></li>
-                <li data-member-merge hidden><a class="menu-item" style="display:block;text-decoration:none" href="./member-merge.html">Mesclar cadastros</a></li>
-                <li data-link-review hidden><a class="menu-item" style="display:block;text-decoration:none" href="./member-link-management.html">Vínculos de membros</a></li>
-                <li data-legend-manage hidden><a class="menu-item" style="display:block;text-decoration:none" href="./legend-management.html">Legendários</a></li>
-                <li data-prayer-manage hidden><a class="menu-item" style="display:block;text-decoration:none" href="./prayer-management.html">Rede de Oração</a></li>
-            </ul>
+            <ul class="menu-itens nav-tree" data-nav-surface="desktop"><li class="menu-item" data-secao="painel">Painel</li><li class="nav-group" data-nav-group="pessoas"><details><summary>Pessoas</summary><ul><li class="menu-item" data-secao="membros" data-perm="mv">Membros</li><li class="menu-item" data-secao="visitantes" data-perm="vv">Visitantes</li><li class="menu-item" data-secao="aniversariantes" data-perm="av">Aniversariantes</li><li data-link-review hidden><a class="menu-item" href="./member-link-management.html">Vínculos de membros</a></li><li data-member-merge hidden><a class="menu-item" href="./member-merge.html">Mesclar cadastros</a></li><li class="menu-item" data-secao="lixeira" data-perm="lx">Lixeira</li></ul></details></li>
+<li class="nav-group" data-nav-group="celulas"><details><summary>Células e ministérios</summary><ul><li class="menu-item" data-secao="celulas" data-perm="cv">Células</li><li class="menu-item" data-secao="ministerios" data-perm="nv">Ministérios</li></ul></details></li>
+<li data-legend-manage hidden><a class="menu-item" href="./legend-management.html">Legendários</a></li>
+<li class="nav-group" data-nav-group="comunicacao"><details><summary>Comunicação</summary><ul><li data-content-admin hidden><a class="menu-item" href="./content-management.html?kind=event">Cultos e eventos</a></li><li data-content-admin hidden><a class="menu-item" href="./content-management.html?kind=announcement">Comunicados</a></li><li data-content-admin hidden><a class="menu-item" href="./content-management.html?kind=devotional">Devocionais</a></li></ul></details></li>
+<li class="nav-group" data-nav-group="oracao"><details><summary>Rede de oração</summary><ul><li data-prayer-church hidden><a class="menu-item" href="./prayer-management.html?net=church">Igreja</a></li><li data-prayer-legend hidden><a class="menu-item" href="./prayer-management.html?net=legend">Legendários</a></li></ul></details></li>
+<li class="nav-group" data-nav-group="estatisticas"><details><summary>Estatísticas</summary><ul><li class="menu-item" data-secao="estatisticas" data-stats-view="church" data-perm="ev">Igreja</li><li class="menu-item" data-secao="estatisticas" data-stats-view="legend" data-perm="ev" data-stats-legend>Legendários</li></ul></details></li>
+<li class="nav-group" data-nav-group="administracao"><details><summary>Administração</summary><ul><li class="menu-item" data-secao="usuarios" data-admin hidden>Usuários</li><li class="menu-item" data-secao="acessos" data-admin hidden>Acessos</li></ul></details></li></ul>
             <div class="menu-rodape" id="menu-rodape"></div>
         </aside>
 
@@ -665,7 +665,7 @@
                 </div>
 
                 <!-- Estatísticas -->
-                <div id="estatisticas" class="abas"><section id="estatistica-legendarios" hidden class="stats-section"><h2 style="margin-bottom:12px;color:#ffb773">Legendários</h2><p id="estatistica-legend-status" role="status" class="descricao">Consultando indicadores...</p><div class="stats-grid" id="estatistica-legend-resumo"></div><h3 style="margin-top:24px">Faixa etária</h3><div class="stats-grid" id="estatistica-legend-idade"></div><h3 style="margin-top:24px">Quantidade de TOPs servidos por pessoa</h3><div class="stats-grid" id="estatistica-legend-tops"></div><h3 style="margin-top:24px">Funções servidas</h3><div id="estatistica-legend-funcoes"></div><p class="descricao" style="margin-top:12px">Um TOP pode ter mais de uma função. As participações por função não representam necessariamente pessoas distintas.</p></section><h2 style="margin:24px 0 12px">Membros da igreja</h2>
+                <div id="estatisticas" class="abas"><section id="estatistica-legendarios" hidden class="stats-section"><h2 style="margin-bottom:12px;color:#ffb773">Legendários</h2><p id="estatistica-legend-status" role="status" class="descricao">Consultando indicadores...</p><div class="stats-grid" id="estatistica-legend-resumo"></div><h3 style="margin-top:24px">Faixa etária</h3><div class="stats-grid" id="estatistica-legend-idade"></div><h3 style="margin-top:24px">Quantidade de TOPs servidos por pessoa</h3><div class="stats-grid" id="estatistica-legend-tops"></div><h3 style="margin-top:24px">Funções servidas</h3><div id="estatistica-legend-funcoes"></div><p class="descricao" style="margin-top:12px">Um TOP pode ter mais de uma função. As participações por função não representam necessariamente pessoas distintas.</p></section><section id="estatistica-igreja"><h2 style="margin:24px 0 12px">Membros da igreja</h2>
                     <div class="info-box">
                         Indicadores de membros ativos: <strong style="color: var(--cor-accent);" id="total-membros-estatisticas">0</strong> cadastros na base. Este critério é aplicado em todos os cálculos abaixo.
                     </div>
@@ -686,7 +686,7 @@
                         <h3>Ministérios</h3>
                         <div class="stats-grid" id="estatistica-ministerios-resumo"></div>
                         <div class="stats-grid" id="estatistica-ministerios-lista" style="margin-top:12px"></div>
-                    </div>
+                    </div></section>
                 </div>
 
                 <!-- Lixeira -->
@@ -804,19 +804,13 @@
                 <div id="mais" class="abas">
                     <div class="secao-lista">
                         <h2>Mais opções</h2>
-                        <div class="lista-mais">
-                            <button class="botao botao-secundario" data-perm="cv" onclick="app.mudarSecao('celulas')">🏠 Células</button>
-                            <button class="botao botao-secundario" data-perm="ev" onclick="app.mudarSecao('estatisticas')">📊 Estatísticas</button>
-                            <button class="botao botao-secundario" data-perm="nv" onclick="app.mudarSecao('ministerios')">🏷️ Ministérios</button>
-                            <button class="botao botao-secundario" data-perm="lx" onclick="app.mudarSecao('lixeira')">🗑️ Lixeira</button>
-                            <button class="botao botao-secundario" data-admin hidden onclick="app.mudarSecao('usuarios')">👤 Usuários</button>
-                            <button class="botao botao-secundario" data-admin hidden onclick="app.mudarSecao('acessos')">🔐 Acessos</button>
-                            <a class="botao botao-secundario" style="text-decoration:none" data-content-admin hidden href="./content-management.html">Agenda e comunicação</a>
-                            <a class="botao botao-secundario" style="text-decoration:none" data-link-review hidden href="./member-link-management.html">Vínculos de membros</a>
-                            <a class="botao botao-secundario" style="text-decoration:none" data-legend-manage hidden href="./legend-management.html">Legendários</a>
-                            <a class="botao botao-secundario" style="text-decoration:none" data-prayer-manage hidden href="./prayer-management.html">Rede de Oração</a>
-                            <button class="botao botao-secundario" onclick="app.sair()">🚪 Sair</button>
-                        </div>
+                        <div class="lista-mais"><ul class="menu-itens nav-tree" data-nav-surface="mobile"><li class="nav-group" data-nav-group="pessoas"><details><summary>Pessoas</summary><ul><li class="menu-item" data-secao="membros" data-perm="mv">Membros</li><li class="menu-item" data-secao="visitantes" data-perm="vv">Visitantes</li><li class="menu-item" data-secao="aniversariantes" data-perm="av">Aniversariantes</li><li data-link-review hidden><a class="menu-item" href="./member-link-management.html">Vínculos de membros</a></li><li data-member-merge hidden><a class="menu-item" href="./member-merge.html">Mesclar cadastros</a></li><li class="menu-item" data-secao="lixeira" data-perm="lx">Lixeira</li></ul></details></li>
+<li class="nav-group" data-nav-group="celulas"><details><summary>Células e ministérios</summary><ul><li class="menu-item" data-secao="celulas" data-perm="cv">Células</li><li class="menu-item" data-secao="ministerios" data-perm="nv">Ministérios</li></ul></details></li>
+<li data-legend-manage hidden><a class="menu-item" href="./legend-management.html">Legendários</a></li>
+<li class="nav-group" data-nav-group="comunicacao"><details><summary>Comunicação</summary><ul><li data-content-admin hidden><a class="menu-item" href="./content-management.html?kind=event">Cultos e eventos</a></li><li data-content-admin hidden><a class="menu-item" href="./content-management.html?kind=announcement">Comunicados</a></li><li data-content-admin hidden><a class="menu-item" href="./content-management.html?kind=devotional">Devocionais</a></li></ul></details></li>
+<li class="nav-group" data-nav-group="oracao"><details><summary>Rede de oração</summary><ul><li data-prayer-church hidden><a class="menu-item" href="./prayer-management.html?net=church">Igreja</a></li><li data-prayer-legend hidden><a class="menu-item" href="./prayer-management.html?net=legend">Legendários</a></li></ul></details></li>
+<li class="nav-group" data-nav-group="estatisticas"><details><summary>Estatísticas</summary><ul><li class="menu-item" data-secao="estatisticas" data-stats-view="church" data-perm="ev">Igreja</li><li class="menu-item" data-secao="estatisticas" data-stats-view="legend" data-perm="ev" data-stats-legend>Legendários</li></ul></details></li>
+<li class="nav-group" data-nav-group="administracao"><details><summary>Administração</summary><ul><li class="menu-item" data-secao="usuarios" data-admin hidden>Usuários</li><li class="menu-item" data-secao="acessos" data-admin hidden>Acessos</li></ul></details></li></ul><button class="botao botao-secundario" onclick="app.sair()">Sair</button></div>
                     </div>
                 </div>
             </div>
@@ -1257,7 +1251,7 @@
                 const {data: verifiedUser,error: verifiedError}=await db.auth.getUser();
                 if(verifiedError || verifiedUser?.user?.id !== usuario.id){this.perfil=null;this.mostrarTela('login');return;}
                 this.perfil.legendManage=['general','admin'].includes(this.perfil.tier)||(!legendAccess.error&&legendAccess.data===true);
-                this.perfil.prayerManage=!prayerAccess.error&&(prayerAccess.data?.church===true||prayerAccess.data?.legend===true);
+                this.perfil.prayerManage=!prayerAccess.error&&(prayerAccess.data?.church===true||prayerAccess.data?.legend===true);this.perfil.prayerChurch=!prayerAccess.error&&prayerAccess.data?.church===true;this.perfil.prayerLegend=!prayerAccess.error&&prayerAccess.data?.legend===true;
                 this.perms = new Set(Array.isArray(pm.data) ? pm.data : []);
                 this.aplicarPermissoes();
                 document.getElementById('menu-papel').textContent = this.perfil.tier === 'general' ? 'Administrador Geral' : this.perfil.tier === 'admin' ? 'Administrador' : (ROTULOS_PAPEL[perfil.papel] || 'Gestão');
@@ -1349,7 +1343,7 @@
             // ---------- Navegação ----------
             anexarEventos() {
                 document.querySelectorAll('[data-secao]').forEach(item => {
-                    item.addEventListener('click', () => this.mudarSecao(item.getAttribute('data-secao')));
+                    item.addEventListener('click', () => {if(item.dataset.statsView)this.statsView=item.dataset.statsView;this.mudarSecao(item.getAttribute('data-secao'));});
                 });
                 document.getElementById('busca-nome').addEventListener('input', () => {
                     clearTimeout(this.temporizadorBusca);
@@ -1392,6 +1386,11 @@
                 document.querySelectorAll('[data-general]').forEach(el => { el.hidden = this.perfil?.tier !== 'general'; });
                 document.querySelectorAll('[data-link-review]').forEach(el => { el.hidden = !(['general','admin'].includes(this.perfil?.tier) || (this.perfil?.papel === 'secretaria' && this.can('ma') && this.can('mv'))); });
                 document.querySelectorAll('[data-perm]').forEach(el => { el.hidden = !this.can(el.getAttribute('data-perm')); });
+                document.querySelectorAll('[data-prayer-church]').forEach(el=>{el.hidden=!this.perfil.prayerChurch;});
+                document.querySelectorAll('[data-prayer-legend]').forEach(el=>{el.hidden=!this.perfil.prayerLegend;});
+                document.querySelectorAll('[data-stats-legend]').forEach(el=>{el.hidden=!this.can('ev')||!['general','admin'].includes(this.perfil?.tier);});
+                document.querySelectorAll('[data-nav-group]').forEach(el=>{el.hidden=![...el.querySelectorAll('ul>li')].some(child=>!child.hidden);});
+                for(const surface of document.querySelectorAll('[data-nav-surface]')){let saved='';try{saved=sessionStorage.getItem('ibo-nav-'+this.perfil.id)||'';}catch{}for(const group of surface.querySelectorAll('[data-nav-group]')){const d=group.querySelector('details');d.open=!group.hidden&&group.dataset.navGroup===saved;d.ontoggle=()=>{if(!d.open||group.hidden)return;for(const other of surface.querySelectorAll('details'))if(other!==d)other.open=false;try{sessionStorage.setItem('ibo-nav-'+this.perfil.id,group.dataset.navGroup);}catch{}};}}
                 const novo = document.getElementById('btn-novo-cadastro');
                 if (novo) novo.hidden = !(this.can('mc') || this.can('ve'));
             },
@@ -1407,8 +1406,8 @@
                 document.querySelectorAll('[data-secao]').forEach(i => {
                     const alvo = i.getAttribute('data-secao');
                     // no celular, Lixeira e Usuários ficam dentro de "Mais"
-                    const ativo = alvo === secao || (alvo === 'mais' && (secao === 'lixeira' || secao === 'usuarios' || secao === 'acessos' || secao === 'celulas' || secao === 'ministerios' || secao === 'estatisticas'));
-                    if (i.closest('.menu-mobile') || i.classList.contains('menu-item')) i.classList.toggle('ativo', ativo);
+                    const ativo = (alvo === secao && (!i.dataset.statsView||i.dataset.statsView===(this.statsView||'church'))) || (alvo === 'mais' && (secao === 'lixeira' || secao === 'usuarios' || secao === 'acessos' || secao === 'celulas' || secao === 'ministerios' || secao === 'estatisticas'));
+                    if (i.closest('.menu-mobile') || i.classList.contains('menu-item')) i.classList.toggle('ativo', ativo);if(ativo&&i.closest('.nav-group'))i.closest('.nav-group').querySelector('details').open=true;
                 });
 
                 const titulos = {
@@ -1654,7 +1653,10 @@
             },
 
             async renderEstatisticas() {
-                this.renderEstatisticasLegendarios();
+                const legend=this.statsView==='legend'&&['admin','general'].includes(this.perfil?.tier);
+                document.getElementById('estatistica-igreja').hidden=legend;
+                document.getElementById('estatistica-legendarios').hidden=!legend;
+                if(legend){await this.renderEstatisticasLegendarios();return;}
                 const { data: s, error } = await db.rpc('estatisticas_ativos');
                 if (error) { this.toast('Erro ao carregar as estatísticas.', true); return; }
 
@@ -1711,7 +1713,7 @@
                 status.textContent='Consultando indicadores...';
                 const actor=this.perfil.id;
                 const {data:s,error}=await db.rpc('ibo_legend_statistics');
-                if(this.secaoAtual!=='estatisticas'||this.perfil?.id!==actor||!['admin','general'].includes(this.perfil?.tier)){section.hidden=true;return;}
+                if(this.secaoAtual!=='estatisticas'||this.statsView!=='legend'||this.perfil?.id!==actor||!['admin','general'].includes(this.perfil?.tier)){section.hidden=true;return;}
                 if(error||!s||!Array.isArray(s.age_groups)||!Array.isArray(s.top_groups)||!Array.isArray(s.roles)){status.textContent='Indicadores de Legendários indisponíveis.';return;}
                 const card=(label,value,desc)=>`<div class="stat-card"><div class="stat-label">${esc(label)}</div><div class="stat-number">${esc(value)}</div><div class="stat-desc">${esc(desc)}</div></div>`;
                 document.getElementById('estatistica-legend-resumo').innerHTML=card('Legendários ativos',s.active,'Cadastros aprovados')+card('TOPs servidos',s.served_total,'Participações registradas')+card('Média de TOPs',s.served_average,'Por Legendário ativo')+card('Já serviram',s.served_people,'Pessoas com pelo menos um TOP');

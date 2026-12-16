@@ -1,7 +1,7 @@
 import {generate,validate,reconcilePublished} from './prayer-network.mjs';
 const el=id=>document.getElementById(id),panel=el('management'),status=el('status');
 const client=window.supabase?.createClient('https://vjctainlubvwtwbonwbu.supabase.co','sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr');
-let owner=null,snapshot=null,draft=null,busy=false,epoch=0,removed=[],net='church',access=null;
+let owner=null,snapshot=null,draft=null,busy=false,epoch=0,removed=[],net=new URLSearchParams(location.search).get('net')==='legend'?'legend':'church',access=null;
 const R=()=>net==='legend'?{snap:'ibo_legend_prayer_snapshot',removed:'ibo_legend_prayer_removed_list',set:'ibo_legend_prayer_set_participant',save:'ibo_legend_prayer_save_draft',confirm:'ibo_legend_prayer_confirm_draft'}:{snap:'ibo_prayer_management_snapshot',removed:'ibo_prayer_removed_list',set:'ibo_prayer_set_participant',save:'ibo_save_prayer_draft',confirm:'ibo_confirm_prayer_draft'};
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text??'';return n;};
 const controls=['reload','generate','preserve','swap','publish','first','second'];
