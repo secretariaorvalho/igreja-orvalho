@@ -276,7 +276,7 @@ async function setupPushControl(){
 }
 let welcomeName='';
 function welcomeTitle(){return protectedMain?.querySelector('#member-result-title,#legend-result-title');}
-function setWelcomeName(){const h=welcomeTitle();if(h&&h.closest('.personal-welcome'))h.textContent=welcomeName?(audience==='legend'?'Legendário '+welcomeName+'!':'Bem-vindo, '+welcomeName+'!'):audience==='legend'?'Bem-vindo, Legendário':'Bem-vindo à IBO';}
+function setWelcomeName(){const h=welcomeTitle();if(h&&h.closest('.personal-welcome'))h.textContent=welcomeName?(audience==='legend'?'Bem-vindo, Legendário '+welcomeName+'!':'Bem-vindo, '+welcomeName+'!'):audience==='legend'?'Bem-vindo, Legendário':'Bem-vindo à IBO';}
 async function offerMembership(current){
  if(!protectedMain||root.querySelector('[data-membership-offer]'))return;
  const rows=await api.member();
