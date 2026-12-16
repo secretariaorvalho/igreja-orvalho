@@ -8,6 +8,17 @@ const client = window.supabase?.createClient(
   'sb_publishable_qPHYcnc4MNcXDzkrcB39Kg_XhYD-OMr'
 );
 
+const formErrors = {
+  'Informe a religião':'Selecione sua religião antes de enviar.',
+  'Informe qual é a religião':'Informe qual é sua religião.',
+  'Informe a igreja, o líder e o telefone do líder':'Confira a igreja, o nome e o telefone do líder (com DDD).',
+  'Dados pessoais incompletos':'Confira os dados pessoais e o endereço.',
+  'Dados pessoais inválidos':'Confira o tamanho dos campos pessoais.',
+  'Período inválido':'Confira as datas do TOP: o término não pode anteceder o início nem estar no futuro.',
+  'Datas inválidas':'Confira as datas do TOP e de nascimento.',
+  'Acesso negado':'Sua sessão não está autorizada. Entre novamente ou procure a Secretaria.'
+};
+
 const el = id => document.getElementById(id);
 
 const status = el('status');
@@ -408,7 +419,16 @@ signup.onsubmit = e => {
         return;
       }
 
-      throw result.error;
+      if (result.error.status >= 500) {
+        loginMode = true;
+        signup.reset();
+        login.elements.email.value = email;
+        accountForms();
+        say('Não foi possível criar a conta agora. Se já possui cadastro, entre ou recupere sua senha pelo Portal. Caso contrário, tente cadastrar novamente mais tarde.');
+        return;
+      }
+      say(result.error.code === 'over_email_send_rate_limit' || result.error.status === 429 ? 'Muitas tentativas. Aguarde antes de tentar novamente.' : 'Não foi possível criar a conta. Confira o e-mail e a senha ou entre com sua conta existente.');
+      return;
     }
 
     signup.reset();
@@ -484,6 +504,20 @@ request.onsubmit = e => {
       return;
     }
 
+    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).reduce((a,x)=>(a[x.type]=x.value,a),{});
+    const limit = today.year+'-'+today.month+'-'+today.day;
+    if(p.top_end_date>limit || p.top_date>limit || (p.birth_date && p.birth_date>p.top_date)){
+      say(formErrors['Datas inválidas']);return;
+    }
+    if(!['Católico','Evangélico','Espírita','Umbandista','Ateu','Outros'].includes(p.religion)){
+      say(formErrors['Informe a religião']);return;
+    }
+    if(p.religion==='Outros' && String(p.religion_other||'').trim().length<2){
+      say(formErrors['Informe qual é a religião']);return;
+    }
+    if(p.religion!=='Ateu' && (!String(p.church_community||'').trim() || !String(p.leader_name||'').trim() || String(p.leader_phone||'').replace(/\D/g,'').length<10)){
+      say(formErrors['Informe a igreja, o líder e o telefone do líder']);return;
+    }
     say('Enviando seu cadastro...');
 
     const result = await client.rpc(
@@ -491,13 +525,12 @@ request.onsubmit = e => {
       { p }
     );
 
-    if (
-      result.error ||
-      result.data !== true ||
-      (await user())?.id !== u
-    ) {
-      throw Error('save');
+    if ((await user())?.id !== u || rev !== revision) return;
+    if (result.error) {
+      say(formErrors[result.error.message] || 'Não foi possível salvar a ficha. Seus dados continuam no formulário. Tente novamente ou procure a Secretaria.');
+      return;
     }
+    if (result.data !== true) throw Error('save');
 
     if (fromMember) {
       try {
