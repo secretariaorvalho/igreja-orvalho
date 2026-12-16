@@ -308,7 +308,10 @@ async function refreshPersonalHeader(current){
  const row=profile.status==='fulfilled'?profile.value?.[0]:null;welcomeName=String(row?.full_name||row?.nome||'').trim().split(/\s+/)[0];setWelcomeName();
  if(notes.status==='fulfilled'&&Array.isArray(notes.value))notificationBadge(notes.value.filter(n=>!n.read_at).length);
  const tier=access.status==='fulfilled'&&!access.value.error?access.value.data:null;const role=legacy.status==='fulfilled'&&!legacy.value?.error?legacy.value?.data?.papel:null;
- const canManage=['general','admin'].includes(tier)||(tier==='common'&&['secretaria','jornada','lider'].includes(role));
+ const scopes=await client.rpc('ibo_my_leadership_scopes');
+ if(current!==generation||!authorized)return;
+ const hasLeadership=!scopes.error&&Array.isArray(scopes.data)&&scopes.data.some(s=>['lider','vice_lider_celula','lider_depto','vice_lider_depto'].includes(s.profile_code));
+ const canManage=['general','admin'].includes(tier)||(tier==='common'&&(['secretaria','jornada','lider'].includes(role)||hasLeadership));
  for(const a of protectedMain?.querySelectorAll('.ibo-area-switch a[href="./index.html"]')||[])a.style.display=canManage?'':'none';
 }
 async function load(key){
