@@ -44,6 +44,10 @@ try {
 
 function show(message) {
   status.textContent = message;
+  el('link-pending').hidden = true;
+  status.hidden = false;
+  el('link-intro').hidden = false;
+  el('portal-return').textContent = 'Entrar / voltar ao portal';
 }
 
 function hideForms() {
@@ -213,10 +217,11 @@ async function check() {
     if (state.member_pending) {
       finishContinuation();
 
-      show(
-        'Seu cadastro foi enviado com sucesso ' +
-        'e está aguardando aprovação da Secretaria.'
-      );
+      show('');
+      status.hidden = true;
+      el('link-intro').hidden = true;
+      el('link-pending').hidden = false;
+      el('portal-return').textContent = 'Voltar ao Portal';
 
       return;
     }
@@ -486,7 +491,7 @@ request.addEventListener(
 
     button.disabled = true;
 
-    show('Enviando seu cadastro...');
+    show('Enviando sua solicitação de vinculação...');
 
     try {
       if ((await user())?.id !== u) {
@@ -521,7 +526,7 @@ request.addEventListener(
     } catch {
       if (rev === revision) {
         show(
-          'Não foi possível enviar seu cadastro. ' +
+          'Não foi possível enviar sua solicitação de vinculação. ' +
           'Confira os dados e tente novamente.'
         );
       }
