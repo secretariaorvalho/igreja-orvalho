@@ -1,0 +1,1 @@
+Controlled production release marker. The deploy workflow builds only the static dist/ artifact; this marker is not included in the public Pages output.
