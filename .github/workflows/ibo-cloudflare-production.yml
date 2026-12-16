@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           base="https://ibo-oficial.pages.dev"
-          for route in portal area-membro area-legendario content-management legend-management; do
+          for route in portal area-membro area-legendario content-management legend-management acessar-como; do
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 25 "$base/$route" -o "/tmp/$route.html"
             grep -qi '<html' "/tmp/$route.html"
             curl --fail --silent --show-error --location --retry 3 --max-time 20 -D "/tmp/$route.headers" -o /dev/null "$base/$route"
