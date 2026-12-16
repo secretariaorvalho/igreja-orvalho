@@ -1025,6 +1025,11 @@
                 <button class="fechar-modal" type="button" onclick="app.fecharModal()" aria-label="Fechar">×</button>
             </div>
 
+            <div id="ficha-abas" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+                <button type="button" class="botao botao-primario" id="ficha-tab-dados" aria-pressed="true" onclick="app.abaFicha('dados')">Dados cadastrais</button>
+                <button type="button" class="botao botao-secundario" id="ficha-tab-acessos" aria-pressed="false" onclick="app.abaFicha('acessos')">Funções e acessos</button>
+            </div>
+            <section id="ficha-acessos" hidden aria-label="Funções e acessos"></section>
             <div class="ficha-info" id="ficha-info" hidden></div>
 
             <form id="form-membro" onsubmit="app.salvarMembro(event)">
@@ -3010,9 +3015,48 @@
                 [...document.getElementById('form-situacao').options].forEach(o => { o.disabled = false; });
             },
 
+            abaFicha(tipo, carregar=true) {
+                const acesso=tipo==='acessos'&&!!this.membroEditando&&['general','admin'].includes(this.perfil?.tier);
+                this.fichaAba=acesso?'acessos':'dados';
+                const box=document.getElementById('ficha-acessos');
+                document.getElementById('ficha-abas').hidden=!this.membroEditando||!['general','admin'].includes(this.perfil?.tier);
+                document.getElementById('form-membro').hidden=acesso;
+                document.getElementById('ficha-info').hidden=acesso||!this.membroEditando;
+                document.getElementById('historico').hidden=acesso||!this.membroEditando;
+                box.hidden=!acesso;
+                for(const [id,active] of [['dados',!acesso],['acessos',acesso]]){const b=document.getElementById('ficha-tab-'+id);b.className='botao '+(active?'botao-primario':'botao-secundario');b.setAttribute('aria-pressed',String(active));}
+                if(acesso&&carregar)this.carregarAcessoFicha();else if(!acesso){this.tokenFichaAcesso=(this.tokenFichaAcesso||0)+1;box.replaceChildren();}
+            },
+            async carregarAcessoFicha(){
+                const id=this.membroEditando?.id,actor=this.perfil?.id,token=this.tokenFichaAcesso=(this.tokenFichaAcesso||0)+1;
+                const box=document.getElementById('ficha-acessos');box.textContent='Consultando acesso...';
+                const current=()=>token===this.tokenFichaAcesso&&this.membroEditando?.id===id&&this.perfil?.id===actor&&this.fichaAba==='acessos';
+                try{
+                    const [r,s]=await Promise.all([db.rpc('ibo_member_access_card',{p_member:id}),db.rpc('ibo_list_scopes')]);
+                    if(!current())return;
+                    if(r.error||s.error)throw Error();
+                    if(!r.data){box.textContent='Este membro ainda não possui uma conta vinculada ao Portal IBO. A função de acesso poderá ser definida após a vinculação.';return;}
+                    const u=r.data,f=u.function||{function:'membro'},allowed=Array.isArray(u.assignable)?u.assignable:[];
+                    const node=(tag,txt)=>{const n=document.createElement(tag);n.textContent=txt;return n;};
+                    box.replaceChildren(node('h3','Acesso ao Portal IBO'),node('p',u.email||'E-mail não informado'),node('p',SITUACOES_USUARIO[u.registration]||'Situação não informada'),node('h3','Função atual'),node('p',(FUNCOES_USUARIO[f.function]||'Membro')+(f.scope_name?' · '+f.scope_name:'')));
+                    if(u.legend_lead)box.append(node('p','Liderança Legendários'));
+                    if(!allowed.length){box.append(node('p','Você não possui permissão para alterar a função desta conta.'));return;}
+                    const form=node('div','');form.className='usuario-form';
+                    const field=(label,control)=>{const l=node('label',label);l.append(control);form.append(l);};
+                    const role=node('select','');role.className='select-filtro';
+                    for(const [v,l] of Object.entries(FUNCOES_USUARIO)){const o=new Option(l,v);o.disabled=!allowed.includes(v)&&v!==f.function;role.add(o);}role.value=f.function;
+                    field('Função de acesso',role);
+                    const scope=node('select','');scope.className='select-filtro';field('Departamento ou célula',scope);
+                    const reason=node('input','');reason.className='select-filtro';reason.maxLength=1000;reason.placeholder='Motivo da alteração';field('Justificativa (obrigatória para mudança de administrador)',reason);
+                    const refresh=()=>{const cell=role.value.endsWith('celula'),dept=role.value.endsWith('depto');scope.parentElement.hidden=!(cell||dept);scope.replaceChildren(new Option('Selecione',''));for(const e of (cell?s.data?.cells:dept?s.data?.departments:[])||[]){scope.add(new Option(e.nome+(e[role.value.startsWith('vice')?'vice':'lider']?' (atual: '+e[role.value.startsWith('vice')?'vice':'lider']+')':''),String(e.id)));}if(role.value===f.function)scope.value=String(f.scope_id||'');};role.onchange=refresh;refresh();
+                    const save=node('button','Salvar função');save.type='button';save.className='botao botao-primario';form.append(save);box.append(form);
+                    save.onclick=async()=>{if(!current()||save.disabled)return;const v=role.value,scoped=v.endsWith('celula')||v.endsWith('depto');if(scoped&&!scope.value){this.toast('Selecione o departamento ou a célula.',true);return;}if(v===f.function&&(!scoped||scope.value===String(f.scope_id||''))){this.toast('Nenhuma alteração.');return;}if(!allowed.includes(v)){this.toast('Função não permitida.',true);return;}if((v==='administrador'||f.function==='administrador')&&v!==f.function&&!reason.value.trim()){this.toast('Informe a justificativa.',true);return;}save.disabled=true;try{let replace=false;for(let i=0;i<2;i++){if(!current())return;const result=await db.rpc('ibo_set_user_function',{p_target:u.user_id,p_function:v,p_scope:scoped?scope.value:null,p_replace:replace,p_reason:reason.value.trim()||null});if(!result.error){if(current()){this.assinaturaUsuarios=null;this.toast('Função atualizada.');await this.carregarAcessoFicha();}return;}const message=String(result.error.message||'');if(message.startsWith('OCUPADO:')&&!replace){if(!current()||!confirm(message.slice(8).trim()+' já ocupa esta posição. Confirmar substituição?'))return;replace=true;continue;}throw Error(/^(Vincule|Selecione|Justificativa|Acesso negado)/.test(message)?message:'Não foi possível salvar a função.');}}catch(e){if(current())this.toast(e.message,true);}finally{save.disabled=false;}};
+                }catch(e){if(current())box.textContent='Não foi possível consultar o acesso. Tente novamente.';}
+            },
             async abrirNovoMembro() {
                 if (!(await this.carregarListas())) return;
                 this.membroEditando = null;
+                this.abaFicha('dados');
                 document.getElementById('modal-titulo').textContent = 'Novo cadastro';
                 document.getElementById('form-membro').reset();
                 document.getElementById('form-data-cadastro').value = hojeISO();
@@ -3035,6 +3079,7 @@
                 if (!(await this.carregarListas())) return;
 
                 this.membroEditando = m;
+                this.abaFicha('dados');
                 document.getElementById('modal-titulo').textContent = 'Editar cadastro';
                 document.getElementById('form-nome').value = m.nome;
                 document.getElementById('form-telefone').value = m.telefone || '';
@@ -3186,6 +3231,7 @@
                 document.getElementById('modal-membro').classList.remove('aberto');
                 document.getElementById('form-membro').reset();
                 this.membroEditando = null;
+                this.abaFicha('dados');
             },
 
             toast(texto, erro = false) {
