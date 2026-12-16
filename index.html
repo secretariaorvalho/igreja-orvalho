@@ -1101,7 +1101,7 @@
                 </div>
                 <div class="form-linha">
                     <div class="form-grupo">
-                        <label>Ministério</label>
+                        <label>Ministério principal</label>
                         <select id="form-ministerio">
                             <option value="Nenhum">Nenhum</option>
                         </select>
@@ -1110,6 +1110,11 @@
                         <label>Data de cadastro *</label>
                         <input type="date" id="form-data-cadastro" required>
                     </div>
+                </div>
+                <div class="form-grupo" id="form-ministerios-adicionais" hidden>
+                    <label>Ministérios adicionais</label>
+                    <p class="descricao">Selecione quantos ministérios desejar. O vínculo automático de homens e mulheres é preservado.</p>
+                    <div id="form-ministerios-lista" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"></div>
                 </div>
                 <div class="form-grupo">
                     <label>Data do batismo</label>
@@ -3053,6 +3058,27 @@
                     save.onclick=async()=>{if(!current()||save.disabled)return;const v=role.value,scoped=v.endsWith('celula')||v.endsWith('depto');if(scoped&&!scope.value){this.toast('Selecione o departamento ou a célula.',true);return;}if(v===f.function&&(!scoped||scope.value===String(f.scope_id||''))){this.toast('Nenhuma alteração.');return;}if(!allowed.includes(v)){this.toast('Função não permitida.',true);return;}if((v==='administrador'||f.function==='administrador')&&v!==f.function&&!reason.value.trim()){this.toast('Informe a justificativa.',true);return;}save.disabled=true;try{let replace=false;for(let i=0;i<2;i++){if(!current())return;const result=await db.rpc('ibo_set_user_function',{p_target:u.user_id,p_function:v,p_scope:scoped?scope.value:null,p_replace:replace,p_reason:reason.value.trim()||null});if(!result.error){if(current()){this.assinaturaUsuarios=null;this.toast('Função atualizada.');await this.carregarAcessoFicha();}return;}const message=String(result.error.message||'');if(message.startsWith('OCUPADO:')&&!replace){if(!current()||!confirm(message.slice(8).trim()+' já ocupa esta posição. Confirmar substituição?'))return;replace=true;continue;}throw Error(/^(Vincule|Selecione|Justificativa|Acesso negado)/.test(message)?message:'Não foi possível salvar a função.');}}catch(e){if(current())this.toast(e.message,true);}finally{save.disabled=false;}};
                 }catch(e){if(current())box.textContent='Não foi possível consultar o acesso. Tente novamente.';}
             },
+            montarMinisteriosAdicionais(rows,show=true,editable=true){
+                const host=document.getElementById('form-ministerios-lista');
+                document.getElementById('form-ministerios-adicionais').hidden=!show;
+                host.replaceChildren();
+                if(!show)return;
+                const selected=new Map(rows.map(x=>[x.ministerio,x.origem]));
+                const main=document.getElementById('form-ministerio');
+                const gender=document.getElementById('form-genero');
+                const autoFor=()=>gender.value==='Masculino'?'Gaditas (Min. Homens)':gender.value==='Feminino'?'Eva (Min. Mulheres)':'';
+                for(const name of (this.listaMinisterios||[]).filter(n=>n!=='Nenhum')){
+                    const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;border:1px solid #427080;border-radius:8px;padding:10px;margin:0;font-size:13px';
+                    const input=document.createElement('input');input.type='checkbox';input.value=name;input.style.cssText='width:18px;height:18px;flex:none;margin:0;accent-color:#ff973b';
+                    input.dataset.manual=String(selected.get(name)==='manual');
+                    input.checked=selected.has(name);
+                    const caption=document.createElement('span');caption.textContent=name;
+                    label.append(input,caption);host.append(label);
+                }
+                const sync=()=>{for(const input of host.querySelectorAll('input')){const auto=input.value===autoFor(),primary=input.value===main.value,special=['Gaditas (Min. Homens)','Eva (Min. Mulheres)'].includes(input.value);input.disabled=!editable||auto||primary||(special&&input.dataset.manual!=='true');input.checked=auto||primary||input.dataset.manual==='true';input.nextElementSibling.textContent=input.value+(primary?' · Principal':auto?' · Automático':'');}};
+                host.onchange=e=>{if(e.target.type==='checkbox')e.target.dataset.manual=String(e.target.checked);};
+                main.onchange=sync;gender.onchange=sync;sync();
+            },
             async abrirNovoMembro() {
                 if (!(await this.carregarListas())) return;
                 this.membroEditando = null;
@@ -3067,6 +3093,7 @@
                 document.getElementById('btn-excluir').hidden = true;
                 this.travarCampos('form-membro', 'btn-salvar', true);
                 this.ajustarSituacoesNovo();
+                this.montarMinisteriosAdicionais([],this.can('me'),true);
                 document.getElementById('ficha-info').hidden = true;
                 document.getElementById('historico').hidden = true;
                 document.getElementById('modal-membro').classList.add('aberto');
@@ -3106,6 +3133,13 @@
                 document.getElementById('btn-excluir').hidden = !(ehVis ? this.can('vd') : this.can('md'));
                 this.travarCampos('form-membro', 'btn-salvar', ehVis ? this.can('ve') : this.can('me'));
                 this.restaurarSituacoes();
+                this.montarMinisteriosAdicionais([],false);
+                if(!ehVis){
+                    const links=await db.rpc('ibo_member_ministries',{p_id:m.id});
+                    if(this.membroEditando!==m)return;
+                    if(links.error||!Array.isArray(links.data)){this.toast('Não foi possível carregar os ministérios vinculados. Reabra a ficha.',true);return;}
+                    this.montarMinisteriosAdicionais(links.data,true,this.can('me'));
+                }
 
                 const info = document.getElementById('ficha-info');
                 info.hidden = false;
@@ -3201,13 +3235,18 @@
                 const target = this.membroEditando;
                 const actor = this.perfil?.id;
                 try {
-                    let query = target
-                        ? db.from('membros').update(dados).eq('id', target.id).eq('updated_at', target.updated_at)
-                        : db.from('membros').insert(dados);
-                    const {data: saved,error} = await query.select('id,updated_at').single();
+                    const useMultiple=!document.getElementById('form-ministerios-adicionais').hidden&&this.can('me')&&dados.situacao!=='Visitante';
+                    const names=Array.from(document.querySelectorAll('#form-ministerios-lista input')).filter(x=>x.dataset.manual==='true').map(x=>x.value);
+                    const result=useMultiple?await db.rpc('ibo_save_member_with_ministries',{p_id:target?.id||null,p_version:target?.updated_at||null,p_data:dados,p_names:names}):await (target?db.from('membros').update(dados).eq('id',target.id).eq('updated_at',target.updated_at):db.from('membros').insert(dados)).select('id,updated_at').single();
+                    const {data:saved,error}=result;
                     if(error || !saved?.id) throw Error('Não foi possível confirmar a gravação. Confira os dados e permissões ou reabra a ficha se ela foi alterada.');
                     const {data: confirmed,error: readError} = await db.from('membros').select('id,updated_at').eq('id',saved.id).single();
                     if(readError || !confirmed || confirmed.updated_at!==saved.updated_at) throw Error('A gravação não pôde ser confirmada. Atualize a ficha antes de tentar novamente.');
+                    if(useMultiple){
+                        const check=await db.rpc('ibo_member_ministries',{p_id:saved.id});
+                        const canonical=rows=>JSON.stringify((rows||[]).map(x=>x.ministerio+'|'+x.origem).sort());
+                        if(check.error||canonical(check.data)!==canonical(saved.ministries))throw Error('Não foi possível confirmar os ministérios gravados. Reabra a ficha.');
+                    }
                     if(this.perfil?.id!==actor || this.membroEditando!==target) return;
                     this.fecharModal();
                     this.toast('Cadastro salvo e confirmado.');
