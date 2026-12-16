@@ -77,3 +77,12 @@ export function reconcilePublished(links,next){
  }
  validate(next,result);return {links:result,waiting};
 }
+
+// Count only eligible people with both valid same-gender published links.
+export function prayerCoverage(people,links){
+ const ids=new Map(people.map(p=>[p.id,p.gender]));
+ const incoming=new Map(),outgoing=new Map();
+ for(const {from,to} of links){if(from===to||!ids.has(from)||!ids.has(to)||ids.get(from)!==ids.get(to))continue;outgoing.set(from,(outgoing.get(from)||0)+1);incoming.set(to,(incoming.get(to)||0)+1);}
+ const missing=people.filter(p=>incoming.get(p.id)!==1||outgoing.get(p.id)!==1);
+ return {missing,total:missing.length,men:missing.filter(p=>p.gender==='Masculino').length,women:missing.filter(p=>p.gender==='Feminino').length};
+}
