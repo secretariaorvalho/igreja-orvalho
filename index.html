@@ -1245,14 +1245,12 @@
                     return;
                 }
 
-                const nivel = await db.rpc('ibo_my_access_tier');
-                this.perfil = { id: usuario.id, email: usuario.email, papel: perfil.papel, nome: perfil.nome, celula_id: perfil.celula_id || null, tier: nivel.error ? null : nivel.data };
-                const [pm,legendAccess,prayerAccess] = await Promise.all([db.rpc('minhas_permissoes'),db.rpc('ibo_legend_direct_access'),db.rpc('ibo_prayer_access')]);
+                const menu=await db.rpc('ibo_management_menu_access');
                 const {data: verifiedUser,error: verifiedError}=await db.auth.getUser();
-                if(verifiedError || verifiedUser?.user?.id !== usuario.id){this.perfil=null;this.mostrarTela('login');return;}
-                this.perfil.legendManage=['general','admin'].includes(this.perfil.tier)||(!legendAccess.error&&legendAccess.data===true);
-                this.perfil.prayerManage=!prayerAccess.error&&(prayerAccess.data?.church===true||prayerAccess.data?.legend===true);this.perfil.prayerChurch=!prayerAccess.error&&prayerAccess.data?.church===true;this.perfil.prayerLegend=!prayerAccess.error&&prayerAccess.data?.legend===true;
-                this.perms = new Set(Array.isArray(pm.data) ? pm.data : []);
+                const access=menu.data;
+                if(menu.error||!access||!Array.isArray(access.permissions)||!['common','admin','general'].includes(access.tier)||verifiedError||verifiedUser?.user?.id!==usuario.id){this.perfil=null;this.perms=new Set();this.mostrarTela('pendente');return;}
+                this.perfil={id:usuario.id,email:usuario.email,papel:perfil.papel,nome:perfil.nome,celula_id:perfil.celula_id||null,tier:access.tier,menuAccess:access,legendManage:access.legend===true,prayerManage:access.prayer?.church===true||access.prayer?.legend===true,prayerChurch:access.prayer?.church===true,prayerLegend:access.prayer?.legend===true};
+                this.perms=new Set(access.permissions);
                 this.aplicarPermissoes();
                 document.getElementById('menu-papel').textContent = this.perfil.tier === 'general' ? 'Administrador Geral' : this.perfil.tier === 'admin' ? 'Administrador' : (ROTULOS_PAPEL[perfil.papel] || 'Gestão');
                 document.getElementById('menu-rodape').textContent = `${perfil.nome ? perfil.nome + ' · ' : ''}${usuario.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[perfil.papel]}`;
@@ -1372,23 +1370,23 @@
                 if (!this.perfil) return false;
                 // Administrar células vem da hierarquia real do banco (tier), não das permissões legadas ce e cd
                 if (codigo === 'ce' || codigo === 'cd') return this.ehAdminCelulas();
-                if (this.perfil.papel === 'admin') return true;
+                if (!this.perfil.menuAccess) return false;
                 return !!(this.perms && this.perms.has(codigo));
             },
 
             aplicarPermissoes() {
-                const admin = this.perfil.papel === 'admin';
+                const admin = this.perfil.menuAccess?.admin === true;
                 document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !admin; });
                 document.querySelectorAll('[data-legend-manage]').forEach(el => { el.hidden = this.perfil?.legendManage !== true; });
                 document.querySelectorAll('[data-prayer-manage]').forEach(el => { el.hidden = this.perfil?.prayerManage !== true; });
-                document.querySelectorAll('[data-content-admin]').forEach(el => { el.hidden = !['general','admin'].includes(this.perfil?.tier); });
-                document.querySelectorAll('[data-member-merge]').forEach(el => { el.hidden = !(['general','admin'].includes(this.perfil?.tier) || (['secretaria','jornada'].includes(this.perfil?.papel) && this.can('me') && this.can('md'))); });
+                document.querySelectorAll('[data-content-admin]').forEach(el => { el.hidden = !(this.perfil.menuAccess?.content_church===true||this.perfil.menuAccess?.content_legend===true); });
+                document.querySelectorAll('[data-member-merge]').forEach(el => { el.hidden = this.perfil.menuAccess?.merge!==true; });
                 document.querySelectorAll('[data-general]').forEach(el => { el.hidden = this.perfil?.tier !== 'general'; });
-                document.querySelectorAll('[data-link-review]').forEach(el => { el.hidden = !(['general','admin'].includes(this.perfil?.tier) || (this.perfil?.papel === 'secretaria' && this.can('ma') && this.can('mv'))); });
+                document.querySelectorAll('[data-link-review]').forEach(el => { el.hidden = this.perfil.menuAccess?.links!==true; });
                 document.querySelectorAll('[data-perm]').forEach(el => { el.hidden = !this.can(el.getAttribute('data-perm')); });
                 document.querySelectorAll('[data-prayer-church]').forEach(el=>{el.hidden=!this.perfil.prayerChurch;});
                 document.querySelectorAll('[data-prayer-legend]').forEach(el=>{el.hidden=!this.perfil.prayerLegend;});
-                document.querySelectorAll('[data-stats-legend]').forEach(el=>{el.hidden=!this.can('ev')||!['general','admin'].includes(this.perfil?.tier);});
+                document.querySelectorAll('[data-stats-legend]').forEach(el=>{el.hidden=!this.can('ev')||this.perfil.menuAccess?.stats_legend!==true;});
                 document.querySelectorAll('[data-nav-group]').forEach(el=>{el.hidden=![...el.querySelectorAll('ul>li')].some(child=>!child.hidden);});
                 for(const surface of document.querySelectorAll('[data-nav-surface]')){let saved='';try{saved=sessionStorage.getItem('ibo-nav-'+this.perfil.id)||'';}catch{}for(const group of surface.querySelectorAll('[data-nav-group]')){const d=group.querySelector('details');d.open=!group.hidden&&group.dataset.navGroup===saved;d.ontoggle=()=>{if(!d.open||group.hidden)return;for(const other of surface.querySelectorAll('details'))if(other!==d)other.open=false;try{sessionStorage.setItem('ibo-nav-'+this.perfil.id,group.dataset.navGroup);}catch{}};}}
                 const novo = document.getElementById('btn-novo-cadastro');
@@ -1397,7 +1395,7 @@
 
             mudarSecao(secao) {
                 const exigencia = { membros: 'mv', visitantes: 'vv', aniversariantes: 'av', celulas: 'cv', ministerios: 'nv', estatisticas: 'ev', lixeira: 'lx' };
-                if ((secao === 'usuarios' || secao === 'acessos') && (!this.perfil || this.perfil.papel !== 'admin')) return;
+                if ((secao === 'usuarios' || secao === 'acessos') && (!this.perfil || this.perfil.menuAccess?.admin!==true)) return;
                 if (exigencia[secao] && !this.can(exigencia[secao])) return;
                 this.secaoAtual = secao;
                 const novoGlobal=document.getElementById('btn-novo-cadastro');if(novoGlobal)novoGlobal.hidden=secao==='usuarios'||!(this.can('mc')||this.can('ve'));
@@ -1491,7 +1489,7 @@
                 if(!ator)return;
                 const admin=['general','admin'].includes(this.perfil?.tier), jobs=[];
                 if(admin)jobs.push(['Novos usuários',db.rpc('ibo_pending_new_users_count'),()=>{document.getElementById('filtro-funcao-usuarios').value='';document.getElementById('filtro-situacao-usuarios').value='pending';this.mudarSecao('usuarios');}]);
-                if(admin||(this.perfil?.papel==='secretaria'&&this.can('ma')&&this.can('mv')))jobs.push(['Vínculos de membros',db.rpc('ibo_pending_member_links'),'./member-link-management.html']);
+                if(this.perfil?.menuAccess?.links===true)jobs.push(['Vínculos de membros',db.rpc('ibo_pending_member_links'),'./member-link-management.html']);
                 if(admin)jobs.push(['Legendários',db.rpc('ibo_legend_pending'),'./legend-management.html']);
                 if(this.can('ma')&&this.can('mv'))jobs.push(['Cadastros de membros',db.from('membros').select('id',{count:'exact',head:true}).is('excluido_em',null).eq('situacao','Aguardando aprovação'),()=>this.verAguardando()]);
                 if(this.can('nd')&&this.can('nv'))jobs.push(['Alterações de ministérios',db.from('ministerio_pedidos').select('id',{count:'exact',head:true}).eq('status','pendente'),()=>this.mudarSecao('ministerios')]);
