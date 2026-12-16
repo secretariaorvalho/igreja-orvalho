@@ -62,6 +62,17 @@ function render(rows,key,filtered=false){
    form.onsubmit=async e=>{e.preventDefault();if(!authorized||g!==generation)return;save.disabled=true;msg.textContent='Salvando...';try{const fields=Object.fromEntries(new FormData(form));const result=await client.rpc('ibo_member_edit_save',{p_version:data.updated_at,p_fields:fields});if(g!==generation||!authorized)return;if(result.error||result.data!==true)throw Error();await load('member');status.textContent='Perfil atualizado com sucesso.';}catch{if(g===generation)msg.textContent='Não foi possível salvar. Confira os dados ou reabra o perfil para atualizar.';}finally{save.disabled=false;}};
   }catch{if(g===generation){status.textContent='Não foi possível abrir a edição do perfil.';edit.disabled=false;}}};
  }
+ if(key==='memberBirthdays'||key==='legendBirthdays'){
+  const names=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  if(rows.length===0){const p=document.createElement('p');p.textContent='Nenhum aniversariante neste mês.';output.append(p);return;}
+  const list=document.createElement('ul');list.style.cssText='list-style:none;margin:0;padding:0;display:grid;gap:8px';
+  for(const row of rows){const li=document.createElement('li');li.style.cssText='display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid #326579;border-radius:12px;background:#0000002a';
+   const day=document.createElement('span');day.textContent=String(row.day??'');day.style.cssText='flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#ff902e;color:#1b1206;font-weight:700;font-size:18px';
+   const box=document.createElement('div');const nm=document.createElement('strong');nm.textContent=String(row.full_name??'');nm.style.cssText='display:block;font-size:16px';
+   const mo=document.createElement('small');mo.textContent=String(row.day??'')+' de '+(names[Number(row.month)-1]||'');mo.style.cssText='color:#b0cbd6;font-size:13px';
+   box.append(nm,mo);li.append(day,box);list.append(li);}
+  output.append(list);return;
+ }
 
  for(const row of rows){
   const item=document.createElement('dl');if(key==='member')item.className='member-profile-grid';
