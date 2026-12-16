@@ -40,6 +40,47 @@ const audience=document.body.classList.contains('legend-page')?'legend':'church'
 const readers={events:()=>api.content(audience,'event'),announcements:()=>api.content(audience,'announcement'),devotionals:()=>api.content(audience,'devotional'),member:async()=>{const before=await client.auth.getUser();if(before.error||!before.data?.user?.id)throw Error('Sessão inválida');const rows=await api.member();if(!Array.isArray(rows)||rows.length!==1)return rows;const snap=await client.rpc('ibo_member_edit_snapshot');const after=await client.auth.getUser();if(after.error||after.data?.user?.id!==before.data.user.id)throw Error('Sessão alterada');if(snap.error||!snap.data?.updated_at)throw Error('Cadastro indisponível');const d=snap.data;const street=[d.endereco,d.endereco_numero].filter(Boolean).join(', ');const city=[d.endereco_cidade,d.endereco_uf].filter(Boolean).join(' - ');return [{...rows[0],estado_civil:d.estado_civil,discipulador:d.discipulador||'Não informado',address_display:[street,d.endereco_bairro,city,d.endereco_pais].filter(Boolean).join(' · ')||'Não informado'}];},legend:async()=>{const active=await api.legend();const before=await client.auth.getUser();if(before.error||!before.data?.user?.id)throw Error('Sessão inválida');const [pending,personal]=await Promise.all([client.rpc('ibo_my_legend_profile_request'),client.rpc('ibo_my_legend_personal')]);const after=await client.auth.getUser();if(pending.error||personal.error||after.error||after.data?.user?.id!==before.data.user.id)throw Error('Sessão inválida');return pending.data?[{...pending.data,profile_status:'Aguardando aprovação'}]:active.map(x=>({...x,...personal.data,profile_status:'Cadastro aprovado'}));},tops:()=>api.tops(),prayer:()=>audience==='legend'?api.legendPrayer():api.prayer(),memberBirthdays:()=>api.memberBirthdays(month()),legendBirthdays:()=>api.legendBirthdays(month()),notifications:()=>api.notifications()};
 function clear(){generation++;agendaRows=[];output?.replaceChildren();}
 const noticeNames={admin_request:'Nova solicitação de acesso',admin_decision:'Atualização da solicitação',prayer_changed:'Atualização da Rede de Oração',church_news:'Novo comunicado da igreja',church_event:'Lembrete de culto ou evento',legend_news:'Novo comunicado dos Legendários',legend_event:'Lembrete de evento dos Legendários',personal:'Aviso pessoal',church_birthday:'Aniversariantes da igreja de hoje',legend_birthday:'Aniversariantes dos Legendários de hoje',church_devotional:'Novo devocional · Vida com Deus',legend_devotional:'Novo devocional dos Legendários'};
+async function renderDiscipleship(){
+ const g=generation;
+ const card=document.createElement('section');card.className='member-card';
+ const h=document.createElement('h3');h.textContent='Discipulado';
+ const body=document.createElement('div');
+ card.append(h,body);output.append(card);
+ const mk=(label,run)=>{const b=document.createElement('button');b.type='button';b.className='action';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await run();}catch{const p=document.createElement('p');p.textContent='Não foi possível concluir. Tente novamente.';body.append(p);b.disabled=false;}};return b;};
+ const line=(txt)=>{const p=document.createElement('p');p.textContent=txt;return p;};
+ async function draw(){
+  const {data,error}=await client.rpc('ibo_discipleship_overview');
+  if(g!==generation||!authorized)return;
+  body.replaceChildren();
+  if(error||!data){body.append(line('Não foi possível carregar o discipulado.'));return;}
+  for(const inv of data.invites||[]){
+   body.append(line(inv.nome+' indicou você como discípulo(a). Confirma?'));
+   body.append(mk('Confirmar',async()=>{const r=await client.rpc('ibo_discipleship_answer',{p_request:inv.request_id,p_accept:true});if(r.error)throw Error();await load('member');}));
+   body.append(mk('Recusar',async()=>{const r=await client.rpc('ibo_discipleship_answer',{p_request:inv.request_id,p_accept:false});if(r.error)throw Error();await draw();}));
+  }
+  body.append(line('Meus discípulos'));
+  const list=data.disciples||[];
+  if(!list.length)body.append(line('Nenhum discípulo indicado ainda.'));
+  for(const d of list){
+   body.append(line(d.nome+(d.status==='accepted'?' (confirmado)':' (aguardando confirmação)')));
+   if(d.status==='pending')body.append(mk('Cancelar indicação',async()=>{const r=await client.rpc('ibo_discipleship_cancel',{p_request:d.request_id});if(r.error)throw Error();await draw();}));
+  }
+  const lab=document.createElement('label');lab.textContent='Indicar discípulo(a) (digite ao menos 3 letras do nome)';
+  const inp=document.createElement('input');inp.type='search';inp.maxLength=80;lab.append(inp);
+  const res=document.createElement('div');
+  let timer;
+  inp.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(async()=>{
+   const q=inp.value.trim();res.replaceChildren();if(q.length<3)return;
+   const r=await client.rpc('ibo_discipleship_search',{q});if(g!==generation||!authorized)return;
+   if(r.error||!Array.isArray(r.data)){res.append(line('Não foi possível buscar.'));return;}
+   if(!r.data.length){res.append(line('Nenhum membro encontrado.'));return;}
+   for(const m of r.data)res.append(mk('Indicar '+m.nome,async()=>{const x=await client.rpc('ibo_discipleship_request',{p_member:m.id});if(x.error)throw Error();await draw();}));
+  },300);});
+  body.append(lab,res);
+  body.append(line('O membro indicado precisa confirmar. Depois da confirmação, você passa a ser o discipulador no perfil dele.'));
+ }
+ await draw();
+}
 function render(rows,key,filtered=false){
  if(!Array.isArray(rows))throw Error('Resposta inválida');
  output.replaceChildren();
@@ -53,7 +94,7 @@ function render(rows,key,filtered=false){
  const link=document.createElement('a');link.className='action';link.href='./solicitar-acesso.html';link.textContent='Vincular meu cadastro';const want=document.createElement('a');want.className='action';want.href='./membro.html?tipo=desejo';want.textContent='Desejo me tornar membro(a)';output.append(link,want);return;
  }
  if(key==='member'&&rows.length===1){
-  const edit=document.createElement('button');edit.type='button';edit.className='action';edit.textContent='Editar meu perfil';output.append(edit);
+  const edit=document.createElement('button');edit.type='button';edit.className='action';edit.textContent='Editar meu perfil';output.append(edit);renderDiscipleship();
   edit.onclick=async()=>{if(!authorized)return;const g=generation;edit.disabled=true;try{
    const {data,error}=await client.rpc('ibo_member_edit_snapshot');if(g!==generation||!authorized)return;if(error||!data?.updated_at)throw Error();
    const form=document.createElement('form');form.className='member-card';const fields=[['telefone','Telefone / WhatsApp',20],['estado_civil','Estado civil',80],['endereco','Rua / endereço',200],['endereco_numero','Número',20],['endereco_bairro','Bairro',120],['endereco_cidade','Cidade',120],['endereco_uf','Estado',30],['endereco_pais','País',120]];
