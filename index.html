@@ -508,7 +508,7 @@
                 <div class="gota">💧</div>
                 <div class="logo-texto">
                     <h2>Igreja Batista Orvalho</h2>
-                    <p>Secretaria</p>
+                    <p id="menu-papel">Gestão</p>
                 </div>
             </div>
             <ul class="menu-itens">
@@ -714,7 +714,7 @@
                         <div class="tabela-container">
                             <table>
                                 <thead>
-                                    <tr><th>Nome</th><th>Dia e horário</th><th>Endereço</th><th>Líder</th><th>Vice-líder</th><th>Anfitrião</th><th>Membros</th></tr>
+                                    <tr><th>Nome</th><th>Dia e horário</th><th>Endereço</th><th>Líder</th><th>Vice-líder</th><th>Anfitrião</th><th>Membros</th><th>Ações</th></tr>
                                 </thead>
                                 <tbody id="tabela-celulas"></tbody>
                             </table>
@@ -1259,6 +1259,7 @@
                 this.perfil.prayerManage=!prayerAccess.error&&(prayerAccess.data?.church===true||prayerAccess.data?.legend===true);
                 this.perms = new Set(Array.isArray(pm.data) ? pm.data : []);
                 this.aplicarPermissoes();
+                document.getElementById('menu-papel').textContent = this.perfil.tier === 'general' ? 'Administrador Geral' : this.perfil.tier === 'admin' ? 'Administrador' : (ROTULOS_PAPEL[perfil.papel] || 'Gestão');
                 document.getElementById('menu-rodape').textContent = `${perfil.nome ? perfil.nome + ' · ' : ''}${usuario.email} · ${this.perfil.tier === 'general' ? 'Administrador geral' : ROTULOS_PAPEL[perfil.papel]}`;
 
                 this.mostrarTela('app');
@@ -2771,6 +2772,7 @@
                         <td data-label="Vice-líder">${esc(c.vice && c.vice.nome) || '—'}</td>
                         <td data-label="Anfitrião">${esc(c.anfitriao && c.anfitriao.nome) || '—'}</td>
                         <td data-label="Membros">${contagens[i].count ?? 0}</td>
+                        <td data-label="Ações"><div style="display:flex;flex-wrap:wrap;gap:6px">${admin ? `<button type="button" class="botao botao-secundario botao-pequeno" onclick="app.abrirCelula(${Number(c.id)})">Editar</button><button type="button" class="botao botao-perigo botao-pequeno" onclick="app.excluirCelula(${Number(c.id)})">Excluir</button>` : `<button type="button" class="botao botao-secundario botao-pequeno" onclick="app.abrirCelula(${Number(c.id)})">${c.pode_solicitar === true && c.pedido?.status !== 'pendente' ? 'Solicitar alteração' : 'Visualizar'}</button>`}</div></td>
                     </tr>`;
                 }).join('');
             },
@@ -2892,9 +2894,10 @@
                 this.renderizarSecaoAtual();
             },
 
-            async excluirCelula() {
-                if (!this.celulaEditando || !this.ehAdminCelulas()) return;
-                const id = this.celulaEditando.id;
+            async excluirCelula(cellId = null) {
+                if (!this.ehAdminCelulas()) return;
+                const id = cellId ?? this.celulaEditando?.id;
+                if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0) return;
                 const { data: p, error: erroPrevia } = await db.rpc('ibo_cell_delete_preview', { p_id: id });
                 if (erroPrevia || !p) { this.toast(this.msgErroCelula(erroPrevia, 'Não foi possível verificar o impacto da exclusão.'), true); return; }
                 const linhas = [`Excluir a célula "${p.nome}"?`, '', `${p.membros_total} cadastro(s) de membros ficarão sem célula (${p.membros_ativos} ativo(s)).`];
