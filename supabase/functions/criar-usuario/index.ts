@@ -29,6 +29,17 @@ Deno.serve(async (req) => {
   const { data: auth, error: erroAuth } = await admin.auth.getUser(token);
   if (erroAuth || !auth?.user) return json({ erro: 'Sessão inválida. Entre novamente.' }, 401);
 
+  // 1b) Nível de acesso real (novo modelo): exige sessão ativa, conta não bloqueada e sem troca de senha pendente.
+  // ibo_my_access_tier() usa a sessão de quem chamou e devolve nulo quando algum desses controles falha.
+  const chamador = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: nivel, error: erroNivel } = await chamador.rpc('ibo_my_access_tier');
+  if (erroNivel || !['general', 'admin'].includes(String(nivel || ''))) {
+    return json({ erro: 'Seu acesso não permite criar usuários.' }, 403);
+  }
+
   // 2) É administrador?
   const { data: perfil, error: erroLeitura } = await admin
     .from('perfis').select('papel').eq('user_id', auth.user.id).maybeSingle();

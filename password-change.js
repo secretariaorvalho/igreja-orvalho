@@ -42,14 +42,14 @@
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', 'ibo-pw-title');
     dialog.innerHTML = '<form class="ibo-pw-box" id="ibo-pw-form" novalidate autocomplete="off">' +
-      '<h2 id="ibo-pw-title">' + (forced ? 'Defina sua nova senha' : 'Alterar minha senha') + '</h2>' +
-      '<p>' + (forced ? 'Sua senha foi redefinida por um administrador. Para continuar, escolha uma nova senha pessoal.' : 'Informe sua senha atual e escolha uma nova senha com pelo menos 8 caracteres.') + '</p>' +
+      '<h2 id="ibo-pw-title">' + (forced ? 'Alteração de senha obrigatória' : 'Alterar minha senha') + '</h2>' +
+      '<p>' + (forced ? 'Sua conta está utilizando uma senha provisória. Por segurança, você precisa definir uma nova senha pessoal para acessar as funcionalidades do IBO. O acesso será liberado automaticamente após a alteração.' : 'Informe sua senha atual e escolha uma nova senha com pelo menos 8 caracteres.') + '</p>' +
       (forced ? '' : '<label>Senha atual<input type="password" id="ibo-pw-current" autocomplete="current-password" required></label>') +
       '<label>Nova senha<input type="password" id="ibo-pw-new" autocomplete="new-password" minlength="8" maxlength="72" required></label>' +
       '<label>Confirmar nova senha<input type="password" id="ibo-pw-confirm" autocomplete="new-password" minlength="8" maxlength="72" required></label>' +
       '<div class="ibo-pw-msg" id="ibo-pw-msg" role="status" aria-live="polite"></div>' +
       '<div class="ibo-pw-actions">' + (forced ? '<button type="button" id="ibo-pw-exit">Sair</button>' : '<button type="button" id="ibo-pw-cancel">Cancelar</button>') +
-      '<button type="submit" id="ibo-pw-submit">Salvar senha</button></div></form>';
+      '<button type="submit" id="ibo-pw-submit">' + (forced ? 'Salvar nova senha' : 'Salvar senha') + '</button></div></form>';
     document.body.appendChild(dialog);
     var form = dialog.querySelector('#ibo-pw-form');
     form.addEventListener('submit', submit);
@@ -132,8 +132,34 @@
       var s = await c.auth.getSession();
       if (!s || !s.data || !s.data.session) return;
       var st = await c.rpc('ibo_password_state');
-      if (st && st.data && st.data.must_change === true) open({ forced: true });
-    } catch (e) { /* fail-open na tela; o banco continua bloqueando os privilégios */ }
+      if (!st || st.error || !st.data) { unavailable(); return; }
+      if (st.data.must_change === true) open({ forced: true });
+      else close();
+    } catch (e) { unavailable(); }
+  }
+
+  // Falha fechada: se não for possível confirmar o estado da senha, bloqueia a tela e permite tentar de novo ou sair.
+  function unavailable() {
+    close();
+    css();
+    dialog = document.createElement('div');
+    dialog.className = 'ibo-pw-overlay';
+    dialog.id = 'ibo-pw-dialog';
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'ibo-pw-title');
+    dialog.innerHTML = '<div class="ibo-pw-box">' +
+      '<h2 id="ibo-pw-title">Verificação indisponível</h2>' +
+      '<p>Não foi possível confirmar o estado da sua senha agora. Por segurança, o acesso fica pausado até a verificação funcionar.</p>' +
+      '<div class="ibo-pw-actions"><button type="button" id="ibo-pw-exit">Sair</button>' +
+      '<button type="button" id="ibo-pw-retry">Tentar novamente</button></div></div>';
+    document.body.appendChild(dialog);
+    dialog.querySelector('#ibo-pw-retry').addEventListener('click', function () { checkForced(); });
+    dialog.querySelector('#ibo-pw-exit').addEventListener('click', async function () {
+      try { await getClient().auth.signOut(); } catch (e) { /* segue para recarregar */ }
+      location.reload();
+    });
+    dialog.querySelector('#ibo-pw-retry').focus();
   }
 
   window.IBOPassword = { open: open, close: close, check: checkForced, addButtons: addButtons };
