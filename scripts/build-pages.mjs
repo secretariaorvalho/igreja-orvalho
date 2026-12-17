@@ -33,23 +33,27 @@ if(!/^[a-f0-9]{7,64}$/.test(release))throw Error('Invalid release');
 const prayerPage=join(out,'prayer-management.html');
 let prayerHtml=await readFile(prayerPage,'utf8');
 for(const marker of ['id="redistribute-men"','id="redistribute-women"','id="manual-preview"','Alterar vínculo de oração'])if(!prayerHtml.includes(marker))throw Error('Prayer interface missing: '+marker);
-prayerHtml=prayerHtml.replace('</head>','<meta name="ibo-release" content="'+release+'"></head>').replace('./prayer-management.mjs','./prayer-management.mjs?v='+release);
+prayerHtml=prayerHtml.replace('</head>','<meta name="ibo-release" content="'+release+'"></head>').replace('./prayer-management.mjs','./prayer-management-'+release+'.mjs');
 prayerHtml=prayerHtml.replace('<h1>Rede de Oração</h1>','<h1>Rede de Oração</h1><small>Versão do aplicativo: '+release.slice(0,8)+'</small>');
 await writeFile(prayerPage,prayerHtml);
 const prayerModule=join(out,'prayer-management.mjs');
-await writeFile(prayerModule,(await readFile(prayerModule,'utf8')).replace('./prayer-network.mjs','./prayer-network.mjs?v='+release));
+await copyFile(join(out,'prayer-network.mjs'),join(out,'prayer-network-'+release+'.mjs'));
+await writeFile(join(out,'prayer-management-'+release+'.mjs'),(await readFile(prayerModule,'utf8')).replace('./prayer-network.mjs','./prayer-network-'+release+'.mjs'));
 // New path avoids previously retained navigation documents.
-const prayerRoute='prayer-management-v2.html';
+const prayerRoute='prayer-management-'+release+'.html';
+await copyFile(prayerPage,join(out,'prayer-management-v2.html'));
 await copyFile(prayerPage,join(out,prayerRoute));
 for(const name of await readdir(out)){
  if(!name.endsWith('.html'))continue;
  const file=join(out,name);let html=await readFile(file,'utf8');
  if(!html.includes('name="ibo-release"'))html=html.replace('</head>','<meta name="ibo-release" content="'+release+'"></head>');
  html=html.replace(/\.\/prayer-management\.html\?net=(church|legend)/g,(_,net)=>'./'+prayerRoute+'?net='+net+'&amp;v='+release);
- html=html.replace(/\.\/pwa\.js(?=["'])/g,'./pwa.js?v='+release);
+ html=html.replace(/\.\/pwa\.js(?=["'])/g,'./pwa-'+release+'.js');
  await writeFile(file,html);
 }
+await copyFile(join(out,'pwa.js'),join(out,'pwa-'+release+'.js'));
 const workerFile=join(out,'sw.js');
 await writeFile(workerFile,(await readFile(workerFile,'utf8')).replaceAll('__IBO_RELEASE__',release));
+await writeFile(join(out,'_redirects'),"/prayer-management /prayer-management-__IBO_RELEASE__ 302\n/prayer-management.html /prayer-management-__IBO_RELEASE__ 302\n/prayer-management-v2 /prayer-management-__IBO_RELEASE__ 302\n/prayer-management-v2.html /prayer-management-__IBO_RELEASE__ 302\n".replaceAll('__IBO_RELEASE__',release));
 await writeFile(join(out,'release.js'),'/* IBO release: '+release+' */\n');
 console.log('Static build created:',(await readdir(out)).length,'files');

@@ -74,13 +74,15 @@ jobs:
           done
           for attempt in $(seq 1 12); do
             if curl --fail --silent --show-error --max-time 15 -H 'Cache-Control: no-cache' "$base/release.js?release=$GITHUB_SHA&attempt=$attempt" -o /tmp/ibo-release.js && grep -Fq "$GITHUB_SHA" /tmp/ibo-release.js; then
-              for asset in prayer-management.html prayer-management-v2.html prayer-management.mjs prayer-network.mjs; do
+              for asset in "prayer-management-$GITHUB_SHA.html" "prayer-management-$GITHUB_SHA.mjs" "prayer-network-$GITHUB_SHA.mjs" "pwa-$GITHUB_SHA.js"; do
                 curl --fail --silent --show-error --location --retry 3 --max-time 20 -H 'Cache-Control: no-cache' "$base/$asset?v=$GITHUB_SHA" -o "/tmp/ibo-$asset"
                 cmp "dist/$asset" "/tmp/ibo-$asset"
               done
-              grep -Fq 'id="redistribute-men"' /tmp/ibo-prayer-management.html
-              grep -Fq 'id="redistribute-women"' /tmp/ibo-prayer-management.html
-              grep -Fq 'id="manual-preview"' /tmp/ibo-prayer-management.html
+              grep -Fq 'id="redistribute-men"' "/tmp/ibo-prayer-management-$GITHUB_SHA.html"
+              grep -Fq 'id="redistribute-women"' "/tmp/ibo-prayer-management-$GITHUB_SHA.html"
+              grep -Fq 'id="manual-preview"' "/tmp/ibo-prayer-management-$GITHUB_SHA.html"
+              curl --fail --silent --show-error --location --max-time 20 "$base/index.html?v=$GITHUB_SHA" -o /tmp/ibo-index.html
+              grep -Fq "prayer-management-$GITHUB_SHA.html?net=church" /tmp/ibo-index.html
               echo "Official production release verified: $GITHUB_SHA"
               exit 0
             fi

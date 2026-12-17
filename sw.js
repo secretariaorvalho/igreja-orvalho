@@ -13,7 +13,7 @@ self.addEventListener("fetch", event => {
     return;
   }
   if(/\/prayer-management(?:\.html)?$/.test(url.pathname)){
-    url.pathname=url.pathname.replace(/prayer-management(?:\.html)?$/,"prayer-management-v2.html");
+    url.pathname=url.pathname.replace(/prayer-management(?:\.html)?$/,"prayer-management-__IBO_RELEASE__.html");
     url.searchParams.set("v","__IBO_RELEASE__");
     event.respondWith(Promise.resolve(Response.redirect(url.href,302)));
     return;
