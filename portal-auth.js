@@ -85,7 +85,7 @@
       return "./solicitar-acesso.html";
     }
 
-    return "./cadastre-se.html";
+    return "./cadastro-ibo.html";
   }
 
   async function refresh() {

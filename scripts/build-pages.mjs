@@ -55,6 +55,6 @@ for(const name of await readdir(out)){
 await copyFile(join(out,'pwa.js'),join(out,'pwa-'+release+'.js'));
 const workerFile=join(out,'sw.js');
 await writeFile(workerFile,(await readFile(workerFile,'utf8')).replaceAll('__IBO_RELEASE__',release));
-await writeFile(join(out,'_redirects'),"/prayer-management /prayer-management-__IBO_RELEASE__ 302\n/prayer-management.html /prayer-management-__IBO_RELEASE__ 302\n/prayer-management-v2 /prayer-management-__IBO_RELEASE__ 302\n/prayer-management-v2.html /prayer-management-__IBO_RELEASE__ 302\n".replaceAll('__IBO_RELEASE__',release));
+await writeFile(join(out,'_redirects'),"/cadastre-se /cadastro-ibo 302\n/cadastre-se.html /cadastro-ibo 302\n/prayer-management /prayer-management-__IBO_RELEASE__ 302\n/prayer-management.html /prayer-management-__IBO_RELEASE__ 302\n/prayer-management-v2 /prayer-management-__IBO_RELEASE__ 302\n/prayer-management-v2.html /prayer-management-__IBO_RELEASE__ 302\n".replaceAll('__IBO_RELEASE__',release));
 await writeFile(join(out,'release.js'),'/* IBO release: '+release+' */\n');
 console.log('Static build created:',(await readdir(out)).length,'files');

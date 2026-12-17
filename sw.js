@@ -12,6 +12,11 @@ self.addEventListener("fetch", event => {
     }
     return;
   }
+  if(/\/cadastre-se(?:\.html)?$/.test(url.pathname)){
+    url.pathname=url.pathname.replace(/cadastre-se(?:\.html)?$/,"cadastro-ibo.html");
+    event.respondWith(Promise.resolve(Response.redirect(url.href,302)));
+    return;
+  }
   if(/\/prayer-management(?:\.html)?$/.test(url.pathname)){
     url.pathname=url.pathname.replace(/prayer-management(?:\.html)?$/,"prayer-management-__IBO_RELEASE__.html");
     url.searchParams.set("v","__IBO_RELEASE__");

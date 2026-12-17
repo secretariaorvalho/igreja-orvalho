@@ -83,6 +83,10 @@ jobs:
               fi
             done
             if ! curl --fail --silent --show-error --location --max-time 20 "$base/index.html?v=$GITHUB_SHA&attempt=$attempt" -o /tmp/ibo-index.html || ! grep -Fq "prayer-management-$GITHUB_SHA.html?net=church" /tmp/ibo-index.html; then ok=0; fi
+            if ! curl --fail --silent --show-error --location --max-time 20 "$base/portal?v=$GITHUB_SHA&attempt=$attempt" -o /tmp/ibo-portal-check.html || ! grep -Fq 'href="./cadastro-ibo.html">Cadastre-se</a>' /tmp/ibo-portal-check.html; then ok=0; fi
+            for route in cadastro-ibo cadastre-se; do
+              if ! curl --fail --silent --show-error --location --max-time 20 "$base/$route?v=$GITHUB_SHA&attempt=$attempt" -o "/tmp/ibo-$route-check.html" || ! grep -Fq 'Desejo me tornar membro(a)' "/tmp/ibo-$route-check.html" || ! grep -Fq 'Vincular cadastro existente' "/tmp/ibo-$route-check.html"; then ok=0; fi
+            done
             if [ "$ok" = 1 ]; then
               for marker in 'id="redistribute-men"' 'id="redistribute-women"' 'id="manual-preview"' 'id="prayer-reminder"'; do grep -Fq "$marker" "/tmp/ibo-prayer-management-$GITHUB_SHA.html"; done
               echo "Official production release verified: $GITHUB_SHA"
