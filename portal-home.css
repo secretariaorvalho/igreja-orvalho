@@ -11,3 +11,5 @@
 .portal-home .management .area-link{height:100%}.portal-home .areas .area{min-width:0}.portal-home .areas .management{display:flex;justify-content:center}.portal-home .areas .management .area-link{flex:1}
 
 body.portal-home.legend-registration{background:#101010 url('./legend-landscape.svg') center/cover fixed no-repeat;--accent:#ff963e;--muted:#d2c5bb}.legend-registration .area{background:linear-gradient(145deg,#282321ee,#121212f5);border-color:#805538}.legend-registration form input,.legend-registration form select{background:#181615;border-color:#805538}.legend-registration button.action{background:linear-gradient(#ff902e,#dc5108);border-color:#ffad69;color:#fff}
+
+.portal-home .login-links{display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px}.portal-home .login-links a{white-space:nowrap}.portal-home .login-links a:last-child{margin-left:auto;text-align:right}@media(max-width:360px){.portal-home .login-links{font-size:12px}}
