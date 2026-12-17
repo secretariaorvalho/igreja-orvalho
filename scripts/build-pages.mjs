@@ -29,5 +29,14 @@ for(const name of await readdir(out)){
 }
 const release=process.env.GITHUB_SHA || '0000000';
 if(!/^[a-f0-9]{7,64}$/.test(release))throw Error('Invalid release');
+// Bind the prayer screen and its modules to the deployed version.
+const prayerPage=join(out,'prayer-management.html');
+let prayerHtml=await readFile(prayerPage,'utf8');
+for(const marker of ['id="redistribute-men"','id="redistribute-women"','id="manual-preview"','Alterar vínculo de oração'])if(!prayerHtml.includes(marker))throw Error('Prayer interface missing: '+marker);
+prayerHtml=prayerHtml.replace('</head>','<meta name="ibo-release" content="'+release+'"></head>').replace('./prayer-management.mjs','./prayer-management.mjs?v='+release);
+prayerHtml=prayerHtml.replace('<h1>Rede de Oração</h1>','<h1>Rede de Oração</h1><small>Versão do aplicativo: '+release.slice(0,8)+'</small>');
+await writeFile(prayerPage,prayerHtml);
+const prayerModule=join(out,'prayer-management.mjs');
+await writeFile(prayerModule,(await readFile(prayerModule,'utf8')).replace('./prayer-network.mjs','./prayer-network.mjs?v='+release));
 await writeFile(join(out,'release.js'),'/* IBO release: '+release+' */\n');
 console.log('Static build created:',(await readdir(out)).length,'files');
