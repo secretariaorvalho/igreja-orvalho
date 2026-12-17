@@ -29,6 +29,7 @@ self.addEventListener("push", event => {
     if(!data || typeof data!=="object") data={};
     const tag=typeof data.id==="string" && /^[a-zA-Z0-9_-]{1,80}$/.test(data.id) ? "ibo-"+data.id : "ibo-update";
     const messages={
+      push_diagnostic:["Teste de notificações IBO","Seu aparelho recebeu esta notificação de teste."],
       agenda:["Bom dia, família IBO!","Confira a programação de hoje no aplicativo."],
       reminder:["Falta pouco!","Confira o próximo evento na agenda do IBO."],
       change:["Agenda atualizada","Confira as alterações na programação do IBO."],

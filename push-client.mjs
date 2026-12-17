@@ -40,4 +40,6 @@ export async function disablePush(client){
  return true;
 }
 
-export async function pushEnabled(){if(!supportsPush())return false;const reg=await navigator.serviceWorker.getRegistration();return !!(await reg?.pushManager?.getSubscription());}
+export async function pushEnabled(){if(!supportsPush())return false;const reg=await navigator.serviceWorker.getRegistration();return Notification.permission==="granted" && !!(await reg?.pushManager?.getSubscription());}
+
+export async function devicePushStatus(client,test=false){if(!supportsPush()||Notification.permission!=="granted")return {registered:false};const reg=await navigator.serviceWorker.getRegistration();const sub=await reg?.pushManager.getSubscription();if(!sub)return {registered:false};const before=await client.auth.getUser();if(before.error||!before.data?.user?.id)throw Error("Sessão inválida");const r=await client.rpc("ibo_my_push_status",{p_endpoint:sub.endpoint,p_test:test});const after=await client.auth.getUser();if(r.error||after.error||after.data?.user?.id!==before.data.user.id)throw Error("Diagnóstico indisponível");return r.data;}

@@ -48,6 +48,7 @@ for(const name of await readdir(out)){
  const file=join(out,name);let html=await readFile(file,'utf8');
  if(!html.includes('name="ibo-release"'))html=html.replace('</head>','<meta name="ibo-release" content="'+release+'"></head>');
  html=html.replace(/\.\/prayer-management\.html\?net=(church|legend)/g,(_,net)=>'./'+prayerRoute+'?net='+net+'&amp;v='+release);
+ if(!html.includes('./pwa.js')&&!html.includes('./pwa-'+release+'.js'))html=html.replace('</head>','<script src="./pwa.js" defer></script></head>');
  html=html.replace(/\.\/pwa\.js(?=["'])/g,'./pwa-'+release+'.js');
  await writeFile(file,html);
 }
