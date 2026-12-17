@@ -49,5 +49,7 @@ for(const name of await readdir(out)){
  html=html.replace(/\.\/pwa\.js(?=["'])/g,'./pwa.js?v='+release);
  await writeFile(file,html);
 }
+const workerFile=join(out,'sw.js');
+await writeFile(workerFile,(await readFile(workerFile,'utf8')).replaceAll('__IBO_RELEASE__',release));
 await writeFile(join(out,'release.js'),'/* IBO release: '+release+' */\n');
 console.log('Static build created:',(await readdir(out)).length,'files');

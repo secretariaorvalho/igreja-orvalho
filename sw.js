@@ -3,7 +3,21 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", event => {
   const request = event.request;
-  if (request.method !== "GET" || request.mode !== "navigate" || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const url=new URL(request.url);
+  // Also bypass HTTP caches for executable assets and the release marker.
+  if(request.mode!=="navigate"){
+    if(/\.(?:m?js|css|webmanifest)$/.test(url.pathname)){
+      event.respondWith(fetch(request,{cache:"no-store"}));
+    }
+    return;
+  }
+  if(/\/prayer-management(?:\.html)?$/.test(url.pathname)){
+    url.pathname=url.pathname.replace(/prayer-management(?:\.html)?$/,"prayer-management-v2.html");
+    url.searchParams.set("v","__IBO_RELEASE__");
+    event.respondWith(Promise.resolve(Response.redirect(url.href,302)));
+    return;
+  }
   event.respondWith(fetch(request, {cache:"no-store"}).catch(() => new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IBO - Sem conexão</title><body style="font:18px system-ui;padding:24px"><h1>Sem conexão</h1><p>Conecte-se à internet para acessar o sistema com segurança.</p><p>Recarregue a página quando a conexão voltar.</p></body></html>', {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
 });
 

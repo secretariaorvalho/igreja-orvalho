@@ -1,7 +1,7 @@
 (() => {
   if ("serviceWorker" in navigator && window.isSecureContext) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(err => console.warn("IBO: instalação indisponível", err.name));
+      navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(err => console.warn("IBO: instalação indisponível", err.name));
     });
   }
 })();
@@ -26,7 +26,7 @@
 })();
 
 /* Release marker is generated from the deployed commit. No private data is cached. */
-(()=>{let baseline=document.querySelector('meta[name="ibo-release"]')?.content||null,banner=null,busy=false;const url=new URL('./release.js',document.baseURI);async function version(){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();const t=await r.text();const m=t.match(/^\/\* IBO release: ([a-f0-9]{7,64}) \*\//);if(!m)throw Error();return m[1];}
+(()=>{let baseline=document.querySelector('meta[name="ibo-release"]')?.content||null,banner=null,busy=false;const url=new URL('./release.js',document.baseURI);async function version(){const fresh=new URL(url);fresh.searchParams.set('check',String(Date.now()));const r=await fetch(fresh,{cache:'no-store'});if(!r.ok)throw Error();const t=await r.text();const m=t.match(/^\/\* IBO release: ([a-f0-9]{7,64}) \*\//);if(!m)throw Error();return m[1];}
 function show(){if(banner)return;banner=document.createElement('aside');banner.setAttribute('role','status');banner.style.cssText='position:fixed;bottom:16px;left:16px;right:16px;max-width:440px;margin:auto;padding:16px;z-index:99999;background:#092f40;color:#fff;border:1px solid #81d9e8;border-radius:14px;box-shadow:0 8px 32px #0008;font:15px system-ui';const title=document.createElement('strong');title.textContent='Nova versão disponível';const desc=document.createElement('p');desc.textContent='Salve suas alterações antes de atualizar.';desc.style.color='#c7dce5';const update=document.createElement('button');update.type='button';update.textContent='Atualizar agora';update.style.cssText='padding:10px 15px;background:#ff902e;color:#111;border:0;border-radius:8px;font:inherit;font-weight:700';update.onclick=()=>{if(confirm('Recarregar o aplicativo? Alterações não salvas serão perdidas.')){const target=new URL(location.href);target.searchParams.set('v',Date.now().toString());location.replace(target.href);}};const later=document.createElement('button');later.type='button';later.textContent='Mais tarde';later.style.cssText='padding:10px;background:transparent;color:#fff;border:0;font:inherit';later.onclick=()=>{banner.remove();banner=null;};banner.append(title,desc,update,later);document.body.append(banner);}
-async function check(){if(busy||document.hidden)return;busy=true;try{const next=await version();if(!baseline){baseline=next;return;}if(next!==baseline)show();}catch{}finally{busy=false;}}
-window.addEventListener('pageshow',check);document.addEventListener('visibilitychange',check);window.addEventListener('online',check);setInterval(check,60000);check();})();
+async function check(){if(busy||document.hidden)return;busy=true;try{const next=await version();if(!baseline){show();return;}if(next!==baseline)show();}catch{}finally{busy=false;}}
+window.addEventListener('pageshow',check);document.addEventListener('visibilitychange',check);window.addEventListener('online',check);setInterval(check,30000);window.addEventListener('focus',check);check();})();
