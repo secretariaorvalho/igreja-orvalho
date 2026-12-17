@@ -210,8 +210,8 @@
         <div class="sucesso" id="sucesso" hidden>
             <div class="check">✓</div>
             <h2>Cadastro enviado!</h2>
-            <p>Obrigado! Seu cadastro foi enviado para a secretaria e está aguardando aprovação. Você não precisa enviar novamente. Deus abençoe!</p>
-            <a class="botao link-novo" style="display:block;text-decoration:none" href="./solicitar-acesso.html">Criar conta ou vincular acesso ao aplicativo</a><p style="margin-top:12px">O acesso depende da conferência pela secretaria.</p>
+            <p>Consulte a situação do seu cadastro e acesso no portal. Se já enviou a solicitação, não é necessário repetir.</p>
+            <a class="botao link-novo" style="display:block;text-decoration:none" href="./solicitar-acesso.html">Consultar situação do acesso</a><p style="margin-top:12px">O acesso depende da conferência pela secretaria.</p>
         <button type="button" class="botao link-novo" id="btn-outra-pessoa" onclick="novoCadastro()">Cadastrar outra pessoa neste aparelho</button>
         </div>
 
@@ -365,24 +365,26 @@
             btn.disabled = true;
             btn.textContent = 'Criando acesso...';
             try {
-            if (createdEmail !== email.toLowerCase()) {
+            {
                 const current = await accessClient.auth.getUser();
                 if (current.data?.user && current.data.user.email?.toLowerCase() !== email.toLowerCase()) {
                     erro.textContent = 'Existe outra conta conectada neste aparelho. Saia pelo Portal antes de continuar.';
                     return;
                 }
-                const result = existingAccount.checked
+                const result = current.data?.user && current.data.user.email?.toLowerCase() === email.toLowerCase() ? current : existingAccount.checked
                     ? await accessClient.auth.signInWithPassword({email,password})
-                    : await accessClient.auth.signUp({email,password,options:{data:{registration_journey:'membro'},emailRedirectTo:new URL('./solicitar-acesso.html',location.href).href}});
-                if (result.error || (!existingAccount.checked && Array.isArray(result.data?.user?.identities) && result.data.user.identities.length === 0)) {
+                    : await accessClient.auth.signUp({email,password,options:{data:{registration_journey:'membro'},emailRedirectTo:new URL(location.pathname+location.search,location.origin).href}});
+                if (result.error || (!current.data?.user && !existingAccount.checked && Array.isArray(result.data?.user?.identities) && result.data.user.identities.length === 0)) {
                     erro.textContent = 'Não foi possível criar ou acessar a conta. Se já possui cadastro, marque a opção de conta existente e informe sua senha. Confira também o e-mail.';
                     return;
                 }
+                const verified = await accessClient.auth.getUser();
+                if (verified.error || !verified.data?.user?.email_confirmed_at || verified.data.user.email?.toLowerCase() !== email.toLowerCase()) { erro.textContent = 'Confirme seu e-mail e volte a esta tela para enviar o cadastro. A ficha ainda não foi enviada.'; return; }
                 createdEmail = email.toLowerCase();
             }
             btn.textContent = 'Enviando cadastro...';
             if (!savedMember) {
-            const { error } = await db.from('membros').insert({
+            const { data: submission, error } = await accessClient.rpc('ibo_submit_online_member',{p_data:{
                 nome,
                 membro_preexistente: document.getElementById('membro-preexistente').value === 'sim',
                 igreja_origem: document.getElementById('membro-preexistente').value === 'nao' ? val('igreja-origem') : null,
@@ -404,11 +406,11 @@
                 ministerio: 'Nenhum',
                 ministerio_interesse: ministerioEscolha === '__nao_sei' ? null : ministerioEscolha,
                 data_cadastro: hojeISO(),
-                consentimento_versao: TERMO_VERSAO // o servidor carimba a data e hora do aceite
-            });
+                consentimento_versao: TERMO_VERSAO
+            }});
 
-            if (error) {
-                erro.textContent = 'Não foi possível enviar agora. Tente novamente em instantes.';
+            if (error || !['pending','review_existing','linked'].includes(submission?.state)) {
+                erro.textContent = 'Não foi possível confirmar o cadastro. Confira sua conta e os dados ou procure a Secretaria. Nenhuma nova ficha será criada em caso de possível duplicidade.';
                 return;
             }
             savedMember = true;

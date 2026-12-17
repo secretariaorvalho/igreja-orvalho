@@ -2350,6 +2350,7 @@
                     const dados = {situacao:'Ativo'};
                     if(ministerio) dados.ministerio=ministerio;
                     const {data,error} = await db.from('membros').update(dados).eq('id',id).eq('situacao','Aguardando aprovação').is('excluido_em',null).select('id,situacao').maybeSingle();
+                    if(error?.message?.includes('Vínculos de membros')) { this.toast('Este cadastro online deve ser aprovado junto com a conta em Vínculos de membros.',true); location.assign('./member-link-management.html'); return; }
                     if(error || !data || data.situacao !== 'Ativo') throw Error('A aprovação não foi confirmada. Confira suas permissões e atualize a lista.');
                     if(this.membroEditando?.id === id) this.fecharModal();
                     this.toast('Cadastro aprovado. A pessoa agora é membro Ativo.');
