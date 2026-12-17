@@ -38,5 +38,16 @@ prayerHtml=prayerHtml.replace('<h1>Rede de Oração</h1>','<h1>Rede de Oração<
 await writeFile(prayerPage,prayerHtml);
 const prayerModule=join(out,'prayer-management.mjs');
 await writeFile(prayerModule,(await readFile(prayerModule,'utf8')).replace('./prayer-network.mjs','./prayer-network.mjs?v='+release));
+// New path avoids previously retained navigation documents.
+const prayerRoute='prayer-management-v2.html';
+await copyFile(prayerPage,join(out,prayerRoute));
+for(const name of await readdir(out)){
+ if(!name.endsWith('.html'))continue;
+ const file=join(out,name);let html=await readFile(file,'utf8');
+ if(!html.includes('name="ibo-release"'))html=html.replace('</head>','<meta name="ibo-release" content="'+release+'"></head>');
+ html=html.replace(/\.\/prayer-management\.html\?net=(church|legend)/g,(_,net)=>'./'+prayerRoute+'?net='+net+'&amp;v='+release);
+ html=html.replace(/\.\/pwa\.js(?=["'])/g,'./pwa.js?v='+release);
+ await writeFile(file,html);
+}
 await writeFile(join(out,'release.js'),'/* IBO release: '+release+' */\n');
 console.log('Static build created:',(await readdir(out)).length,'files');
