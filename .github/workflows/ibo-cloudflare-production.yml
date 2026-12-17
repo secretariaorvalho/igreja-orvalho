@@ -97,3 +97,58 @@ jobs:
           done
           echo "::error::Official release assets do not match expected commit $GITHUB_SHA"
           exit 1
+  somosibo:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "298c7ca9cdfa8d5339e89eb6db151813"
+      PROJECT_NAME: somosibo
+      RELEASE_BRANCH: ibo-production-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build parallel SomosIBO site
+        run: |
+          set -euo pipefail
+          node scripts/build-pages.mjs
+          node scripts/build-somosibo.mjs
+      - name: Create project if available in the existing Cloudflare account
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          code=$(curl -sS -o /tmp/somosibo-project.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url/$PROJECT_NAME")
+          if [ "$code" = 404 ]; then
+            curl --fail-with-body -sS -o /tmp/somosibo-project.json -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' -d '{"name":"somosibo","production_branch":"ibo-production-release"}' "$url"
+          elif [ "$code" != 200 ]; then
+            echo "Project lookup failed: HTTP $code"; exit 1
+          fi
+          jq -e '.success == true and .result.name == "somosibo" and .result.production_branch == "ibo-production-release" and .result.source == null and .result.subdomain == "somosibo.pages.dev"' /tmp/somosibo-project.json >/dev/null
+      - name: Publish SomosIBO
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist-somosibo --project-name=somosibo --branch=ibo-production-release
+      - name: Verify new public routes and signup paths
+        run: |
+          set -euo pipefail
+          base=https://somosibo.pages.dev
+          for attempt in $(seq 1 20); do
+            ok=1
+            if ! curl -fsSL "$base/release.js?v=$GITHUB_SHA&attempt=$attempt" | grep -Fq "$GITHUB_SHA"; then ok=0; fi
+            for pair in ':index.html' 'membros:membros.html' 'gestao:gestao.html' 'legendarios:legendarios.html' 'cadastro:cadastro.html' 'cadastro-ibo:cadastro-ibo.html' 'membro:membro.html' 'solicitar-acesso:solicitar-acesso.html' 'cadastro-legendario:cadastro-legendario.html'; do
+              route="${pair%%:*}"; file="${pair#*:}"
+              if ! curl -fsSL --max-time 20 "$base/$route?v=$GITHUB_SHA&attempt=$attempt" -o /tmp/somosibo-route || ! cmp "dist-somosibo/$file" /tmp/somosibo-route; then ok=0; echo "Mismatch: $route"; fi
+            done
+            if [ "$ok" = 1 ]; then
+              curl -fsSL "$base/cadastro?v=$GITHUB_SHA" | grep -F 'Vincular cadastro existente' >/dev/null
+              echo "SomosIBO static routes verified: $GITHUB_SHA"; exit 0
+            fi
+            sleep 8
+          done
+          exit 1

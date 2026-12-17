@@ -1264,7 +1264,7 @@
                 let access=menu.data;
                 if(menu.error||!access||!Array.isArray(access.permissions)||!['common','admin','general'].includes(access.tier)||verifiedError||verifiedUser?.user?.id!==usuario.id){this.perfil=null;this.perms=new Set();this.mostrarTela('pendente');return;}
                 const scopedOnly=perfil.papel==='pendente';
-                if(scopedOnly){if(access.tier!=='common'||!Array.isArray(access.content_segments)||!access.content_segments.length){this.perfil=null;this.perms=new Set();this.mostrarTela('pendente');return;}access={tier:'common',permissions:[],content_segments:access.content_segments};}
+                if(scopedOnly){if(access.tier!=='common'||!Array.isArray(access.content_segments)||!access.content_segments.length){this.perfil=null;this.perms=new Set();const state=await db.rpc('ibo_registration_state');const fresh=await db.auth.getUser();if(!state.error&&!state.data?.blocked&&state.data?.state==='approved'&&!fresh.error&&fresh.data?.user?.id===usuario.id){location.replace('./portal.html');return;}this.mostrarTela('pendente');return;}access={tier:'common',permissions:[],content_segments:access.content_segments};}
                 this.perfil={scopedOnly,id:usuario.id,email:usuario.email,papel:perfil.papel,nome:perfil.nome,celula_id:perfil.celula_id||null,tier:access.tier,menuAccess:access,legendManage:access.legend===true,prayerManage:access.prayer?.church===true||access.prayer?.legend===true,prayerChurch:access.prayer?.church===true,prayerLegend:access.prayer?.legend===true};
                 this.perms=new Set(access.permissions);
                 this.aplicarPermissoes();
