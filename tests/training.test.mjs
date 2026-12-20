@@ -55,7 +55,7 @@ test('department folder navigation and empty sections keep personal and manageme
  await renderTraining({client,output,status,live:()=>true});
  assert.ok(has('Louvor'));assert.ok(!has('Mídia'));
  await click('Louvor');for(const s of DEPARTMENT_SECTIONS)assert.ok(has(s.label));
- await click('Escala');assert.ok(has('Nenhum conteúdo disponível nesta pasta.'));
+ await click('Insights');assert.ok(has('Nenhum conteúdo disponível nesta pasta.'));
  await click('Departamentos');assert.ok(has('Meus departamentos'));
  await click('Gerenciar departamentos');assert.ok(has('Mídia'));assert.ok(!has('Louvor'));
  await click('Mídia');await click('Treinamentos');assert.ok(has('+ Nova aula'));
