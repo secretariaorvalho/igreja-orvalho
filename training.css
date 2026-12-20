@@ -13,3 +13,17 @@
 .training-area progress{width:100%;accent-color:#ff902e}
 .training-feedback:empty{display:none}.training-feedback{color:#ffb66f}
 .training-report{border-top:1px solid #326579;padding-top:10px}.training-report p{margin:6px 0}
+
+.department-heading,.department-breadcrumb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.department-heading{justify-content:space-between}
+.department-heading h3{margin:0;color:#f0f7fa}
+.department-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;min-width:0}
+.department-folder{display:flex;align-items:center;gap:12px;min-width:0;text-align:left;border:1px solid #326579;border-radius:12px;background:#183e4a;color:#f0f7fa;font:inherit;padding:16px;cursor:pointer}
+.department-folder:hover,.department-folder:focus-visible{border-color:#ff902e}
+.department-folder strong{flex:1;overflow-wrap:anywhere}
+.department-folder-chevron{font-size:22px;color:#b0cbd6}
+.department-folder-icon{position:relative;flex:0 0 27px;height:21px;margin-top:4px;border:1px solid #ffae67;background:#d66f20;border-radius:4px}
+.department-folder-icon::before{content:'';position:absolute;left:-1px;top:-6px;width:15px;height:7px;border:1px solid #ffae67;border-bottom:0;border-radius:4px 4px 0 0;background:#d66f20}
+.department-breadcrumb .action{font-size:.85rem;padding:6px 10px}
+.department-breadcrumb strong{overflow-wrap:anywhere}
+.department-empty{color:#b0cbd6;margin:4px 0}

@@ -15,6 +15,15 @@ export function trainingFileType(file){
  const ext=file.name.split('.').pop().toLowerCase();if(!Object.hasOwn(mime,ext)||file.size<1||file.size>maxFileBytes||file.name.length>200||/[\x00-\x1f]/.test(file.name))throw Error('Use PDF, Word ou PowerPoint de até 10 MB.');
  return mime[ext];
 }
+// Add future sections here; departmental membership and management are resolved on the server.
+export const DEPARTMENT_SECTIONS=Object.freeze([
+ Object.freeze({key:'training',label:'Treinamentos'}),
+ Object.freeze({key:'schedule',label:'Escala'}),
+ Object.freeze({key:'insights',label:'Insights'})
+]);
+export function departmentFolders(rows,management=false){
+ return rows.filter(row=>management?row.can_manage===true:row.is_member===true);
+}
 export async function renderTraining({client,output,status,live}){
  const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
  const wrap=node('section',null,'training-area');output.append(wrap);
@@ -28,14 +37,44 @@ export async function renderTraining({client,output,status,live}){
  const panel=()=>node('section',null,'training-panel');
  const button=(label,work)=>{const b=node('button',label,'action');b.type='button';b.onclick=async()=>{if(!live()||!b.isConnected)return;b.disabled=true;msg.textContent='';try{await work();}catch(e){if(live())msg.textContent=e.message||'Não foi possível concluir.';}finally{if(live())b.disabled=false;}};return b;};
  const field=(parent,label,tag,name,value='',max)=>{const l=node('label',label),i=node(tag);i.name=name;if(tag!=='select'&&tag!=='input'&&tag!=='textarea')throw Error();if(max)i.maxLength=max;if(tag!=='select')i.value=value??'';l.append(i);parent.append(l);return i;};
- let departments=[],lessons=[],selected='',manage=false,version=0;
- async function refresh(){const n=++version;const [d,l]=await Promise.all([rpc('departments'),rpc('list')]);if(!live()||n!==version)return;departments=d||[];lessons=l||[];if(!departments.some(x=>x.department===selected))selected=departments[0]?.department||'';draw();}
+ let departments=[],lessons=[],selected='',section='',manage=false,managementView=false,version=0;
+ async function folders(){await guard();const r=await client.rpc('ibo_department_folders');if(r.error||!Array.isArray(r.data))throw Error('Não foi possível consultar os departamentos.');await guard();return r.data;}
+ const visibleFolders=()=>departmentFolders(departments,managementView);
+ async function refresh(){const n=++version;const [d,l]=await Promise.all([folders(),rpc('list')]);if(!live()||n!==version)return;departments=d;lessons=l||[];if(managementView&&!departments.some(x=>x.can_manage))managementView=false;if(!visibleFolders().some(x=>x.department===selected)){selected='';section='';manage=false;}if(!departments.find(d=>d.department===selected)?.can_manage)manage=false;draw();}
+ function folder(label,work){
+ const b=button('',work);b.className='department-folder';
+ const icon=node('span',null,'department-folder-icon');icon.setAttribute('aria-hidden','true');
+ const caption=node('strong',label);const chevron=node('span','›','department-folder-chevron');chevron.setAttribute('aria-hidden','true');
+ b.append(icon,caption,chevron);return b;
+ }
+ function rootFolder(){selected='';section='';manage=false;draw();}
  function draw(){
  if(!live())return;body.replaceChildren();
- if(!departments.length){body.append(node('p','Nenhum departamento vinculado ao seu cadastro.'));return;}
- const toolbar=panel();const sel=field(toolbar,'Departamento','select','department');
- for(const d of departments){const o=node('option',d.department);o.value=d.department;sel.append(o);}sel.value=selected;
- sel.onchange=()=>{selected=sel.value;manage=false;draw();};
+ if(!selected){
+ const heading=node('div',null,'department-heading');
+ heading.append(node('h3',managementView?'Gerenciar departamentos':'Meus departamentos'));
+ if(departments.some(d=>d.can_manage))heading.append(button(managementView?'Meus departamentos':'Gerenciar departamentos',async()=>{managementView=!managementView;rootFolder();}));
+ body.append(heading);
+ const grid=node('div',null,'department-grid');
+ for(const d of visibleFolders())grid.append(folder(d.department,async()=>{selected=d.department;section='';manage=managementView&&d.can_manage;draw();}));
+ body.append(grid);
+ if(!visibleFolders().length)body.append(node('p',managementView?'Nenhum departamento disponível para gerenciamento.':'Você ainda não está vinculado a nenhum departamento.','department-empty'));
+ return;
+ }
+ const nav=node('nav',null,'department-breadcrumb');nav.setAttribute('aria-label','Localização em departamentos');
+ nav.append(button(managementView?'Gerenciar departamentos':'Departamentos',async()=>rootFolder()),node('span','/'));
+ if(section){nav.append(button(selected,async()=>{section='';draw();}),node('span','/'),node('strong',DEPARTMENT_SECTIONS.find(s=>s.key===section)?.label||''));}
+ else nav.append(node('strong',selected));
+ body.append(nav);
+ if(!section){
+ const grid=node('div',null,'department-grid');
+ for(const s of DEPARTMENT_SECTIONS)grid.append(folder(s.label,async()=>{section=s.key;draw();}));
+ body.append(grid);return;
+ }
+ if(section!=='training'){
+ const empty=panel();empty.append(node('h3',DEPARTMENT_SECTIONS.find(s=>s.key===section)?.label),node('p','Nenhum conteúdo disponível nesta pasta.','department-empty'));body.append(empty);return;
+ }
+ const toolbar=panel();
  const manager=departments.find(d=>d.department===selected)?.can_manage;
  const list=lessons.filter(l=>l.department===selected);
  const published=list.filter(l=>l.state==='published');const done=published.filter(l=>l.completed).length;
@@ -76,11 +115,12 @@ export async function renderTraining({client,output,status,live}){
  if(l?.file_name&&!l.has_file)form.append(node('p','Envio pendente: selecione o arquivo para concluir.'));
  const save=node('button','Salvar aula','action');save.type='submit';
  form.append(save,button('Cancelar',async()=>form.remove()));
- body.prepend(form);form.scrollIntoView({block:'nearest'});
- form.onsubmit=async e=>{e.preventDefault();if(!live()||!form.isConnected)return;save.disabled=true;msg.textContent='Salvando...';let id;
+ body.querySelector('.department-breadcrumb')?.after(form);form.scrollIntoView({block:'nearest'});
+ const editingDepartment=selected;
+ form.onsubmit=async e=>{e.preventDefault();if(!live()||!form.isConnected||selected!==editingDepartment||section!=='training')return;save.disabled=true;msg.textContent='Salvando...';let id;
  try{
  const link=normalizeVideo(video.value),f=file?.files?.[0],type=f?trainingFileType(f):null;
- id=await rpc('save',{p_id:l?.id||null,p_revision:l?.revision??null,p_department:selected,p_course:course.value.trim(),p_module:module.value.trim(),p_title:title.value.trim(),p_position:Number(position.value),p_body:content.value,p_video:link,p_file:f?.name||l?.file_name||null});
+ id=await rpc('save',{p_id:l?.id||null,p_revision:l?.revision??null,p_department:editingDepartment,p_course:course.value.trim(),p_module:module.value.trim(),p_title:title.value.trim(),p_position:Number(position.value),p_body:content.value,p_video:link,p_file:f?.name||l?.file_name||null});
  if(f){await guard();msg.textContent='Enviando arquivo...';const r=await db.upload(id+'/material',f,{contentType:type,upsert:false});if(r.error)throw Error('Aula salva como rascunho. O envio do arquivo falhou; edite a aula e tente novamente.');await guard();}
  await refresh();msg.textContent='Aula salva.';
  }catch(e){if(!live())return;if(id){try{await refresh();}catch{}}msg.textContent=e.message||'Não foi possível salvar.';save.disabled=false;}

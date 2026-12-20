@@ -1,8 +1,11 @@
-# Treinamentos — SomosIBO
-- Acesso pelo painel de membros; departamento selecionado pelos vínculos atuais. Líder e vice-líder gerenciam seus departamentos; Jornada e administradores gerenciam todos os departamentos; os demais veem apenas aulas publicadas dos seus departamentos.
+# Departamentos e Treinamentos — SomosIBO
+- Acesso pelo painel de membros, em Departamentos. A visão pessoal lista exclusivamente os vínculos atuais; gestores podem abrir a visão separada de gerenciamento. Líder e vice-líder gerenciam seus departamentos; Jornada e administradores gerenciam todos os departamentos; os demais veem apenas aulas publicadas dos seus departamentos.
 - Cada aula pertence a um treinamento e módulo, tem ordem, texto, link YouTube e opcionalmente um documento PDF/DOC/DOCX/PPT/PPTX até 10 MB. Para vários arquivos, crie aulas separadas. Vídeos são abertos no YouTube; o sigilo de links externos depende do provedor.
 - O arquivo usa bucket privado ibo-training, acesso via RLS e download autenticado. Arquivos já enviados não são sobrescritos; arquive a aula e crie outra para trocar o documento. Arquivamento preserva histórico e armazenamento.
 - Publicar cria notificação interna para os membros atuais do departamento. Push de treinamento não está implementado. O progresso é autodeclarado por aula.
 - Migração: db/design-training.sql. Aplicada e validada no banco IBO em 20/12/2026. Teste transacional sem registros persistidos: líder cria/publica, arquivo ausente impede publicação, membro não vê rascunho, membro conclui aula, não pode ver relatório, membro de outro departamento não acessa nem conclui. Bucket privado confirmado. A transferência real de arquivos ainda deve ser validada com o navegador de um líder.
 
 - Migração complementar `db/design-training-jornada.sql`: gerenciamento global de treinamentos para contas autenticadas com atribuição vigente Jornada, sem alterar seu nível administrativo. Validação em produção: 3 contas Jornada acessaram os 14 departamentos; 5 contas comuns mantiveram escopo; acesso anônimo negado.
+
+- Cada pasta de departamento contém Treinamentos, Escala e Insights. Escala e Insights são pastas vazias reservadas para futuras funcionalidades. A lista de seções é extensível. A rota anterior `?section=training` continua abrindo Departamentos.
+- Migração complementar `db/design-department-folders.sql`: distingue vínculos pessoais e permissões de gerenciamento. Validação em produção: 34 contas autenticadas, 10 sem departamento, 22 com múltiplos vínculos, 13 com escopo de gerenciamento; acesso anônimo sem pastas.
