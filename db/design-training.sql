@@ -47,7 +47,7 @@ create policy ibo_training_delete_draft on storage.objects for delete to authent
 create function ibo_next.training_departments() returns table(department text,can_manage boolean) language sql stable security definer set search_path='' as $$
  select d.nome,ibo_next.training_manage(d.nome) from public.ministerios d where d.nome<>'Nenhum' and ibo_next.training_view(d.nome) order by d.nome
 $$;
-create function ibo_next.training_list() returns table(id uuid,department text,course text,module text,title text,position integer,body text,video_url text,file_name text,has_file boolean,state text,revision integer,completed boolean,can_manage boolean) language sql stable security definer set search_path='' as $$
+create function ibo_next.training_list() returns table(id uuid,department text,course text,module text,title text,"position" integer,body text,video_url text,file_name text,has_file boolean,state text,revision integer,completed boolean,can_manage boolean) language sql stable security definer set search_path='' as $$
  select l.id,l.department,l.course,l.module,l.title,l.position,l.body,l.video_url,l.file_name,
  exists(select 1 from storage.objects o where o.bucket_id='ibo-training' and o.name=l.id::text||'/material'),
  l.state,l.revision,exists(select 1 from ibo_next.training_progress p where p.lesson_id=l.id and p.user_id=auth.uid()),ibo_next.training_manage(l.department)
@@ -110,7 +110,7 @@ alter table ibo_next.notifications add constraint notifications_kind_check check
 create function public.ibo_training_departments() returns table(department text,can_manage boolean) language sql security invoker set search_path='' as $$ select * from ibo_next.training_departments() $$;
 revoke all on function ibo_next.training_departments(),public.ibo_training_departments() from public,anon,authenticated;
 grant execute on function ibo_next.training_departments(),public.ibo_training_departments() to authenticated;
-create function public.ibo_training_list() returns table(id uuid,department text,course text,module text,title text,position integer,body text,video_url text,file_name text,has_file boolean,state text,revision integer,completed boolean,can_manage boolean) language sql security invoker set search_path='' as $$ select * from ibo_next.training_list() $$;
+create function public.ibo_training_list() returns table(id uuid,department text,course text,module text,title text,"position" integer,body text,video_url text,file_name text,has_file boolean,state text,revision integer,completed boolean,can_manage boolean) language sql security invoker set search_path='' as $$ select * from ibo_next.training_list() $$;
 revoke all on function ibo_next.training_list(),public.ibo_training_list() from public,anon,authenticated;
 grant execute on function ibo_next.training_list(),public.ibo_training_list() to authenticated;
 create function public.ibo_training_save(p_id uuid,p_revision integer,p_department text,p_course text,p_module text,p_title text,p_position integer,p_body text,p_video text,p_file text) returns uuid language sql security invoker set search_path='' as $$ select * from ibo_next.training_save(p_id,p_revision,p_department,p_course,p_module,p_title,p_position,p_body,p_video,p_file) $$;

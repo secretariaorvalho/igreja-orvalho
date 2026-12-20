@@ -1,0 +1,6 @@
+# Treinamentos — SomosIBO
+- Acesso pelo painel de membros; departamento selecionado pelos vínculos atuais. Líder, vice-líder e administradores podem gerenciar; os demais veem apenas aulas publicadas dos seus departamentos.
+- Cada aula pertence a um treinamento e módulo, tem ordem, texto, link YouTube e opcionalmente um documento PDF/DOC/DOCX/PPT/PPTX até 10 MB. Para vários arquivos, crie aulas separadas. Vídeos são abertos no YouTube; o sigilo de links externos depende do provedor.
+- O arquivo usa bucket privado ibo-training, acesso via RLS e download autenticado. Arquivos já enviados não são sobrescritos; arquive a aula e crie outra para trocar o documento. Arquivamento preserva histórico e armazenamento.
+- Publicar cria notificação interna para os membros atuais do departamento. Push de treinamento não está implementado. O progresso é autodeclarado por aula.
+- Migração: db/design-training.sql. Aplicada e validada no banco IBO em 20/12/2026. Teste transacional sem registros persistidos: líder cria/publica, arquivo ausente impede publicação, membro não vê rascunho, membro conclui aula, não pode ver relatório, membro de outro departamento não acessa nem conclui. Bucket privado confirmado. A transferência real de arquivos ainda deve ser validada com o navegador de um líder.
