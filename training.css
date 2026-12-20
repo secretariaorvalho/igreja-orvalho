@@ -1,0 +1,15 @@
+
+.training-area,.training-list,.training-panel,.training-lesson{display:grid;gap:12px;min-width:0}
+.training-panel{background:#183e4a;border:1px solid #326579;border-radius:14px;padding:14px}
+.training-panel h3,.training-panel h4{margin:0;color:#f0f7fa}
+.training-panel h4{font-size:.95rem;margin-top:8px;color:#b0cbd6}
+.training-area label{display:grid;gap:6px;font-weight:600}
+.training-area input,.training-area select,.training-area textarea{width:100%;max-width:100%;box-sizing:border-box;background:#102e38;color:#fff;border:1px solid #48717e;border-radius:8px;padding:10px;font:inherit}
+.training-area .action{white-space:normal;overflow-wrap:anywhere;max-width:100%;width:auto;text-align:center}
+.training-lesson{border:1px solid #326579;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.training-lesson summary{cursor:pointer;font-weight:600}
+.training-lesson[open]>:not(summary){margin-top:10px}
+.training-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.training-area progress{width:100%;accent-color:#ff902e}
+.training-feedback:empty{display:none}.training-feedback{color:#ffb66f}
+.training-report{border-top:1px solid #326579;padding-top:10px}.training-report p{margin:6px 0}
