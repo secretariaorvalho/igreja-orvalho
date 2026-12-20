@@ -27,3 +27,13 @@
 .department-breadcrumb .action{font-size:.85rem;padding:6px 10px}
 .department-breadcrumb strong{overflow-wrap:anywhere}
 .department-empty{color:#b0cbd6;margin:4px 0}
+
+.schedule-row,.schedule-slot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #326579;padding:10px 0;min-width:0}
+.schedule-row>span{flex:1;min-width:120px;overflow-wrap:anywhere}
+.schedule-slot{display:grid;gap:7px}
+.schedule-check{display:flex!important;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #326579}
+.schedule-check input{width:auto!important;accent-color:#ff902e;min-width:20px;min-height:20px}
+.schedule-warning{color:#ffbb78}
+.schedule-area details{border:1px solid #326579;border-radius:10px;padding:10px}
+.schedule-area summary{cursor:pointer;font-weight:600}
+.schedule-area details>details{margin:8px 0}

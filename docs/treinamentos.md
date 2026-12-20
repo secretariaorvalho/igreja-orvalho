@@ -7,5 +7,5 @@
 
 - Migração complementar `db/design-training-jornada.sql`: gerenciamento global de treinamentos para contas autenticadas com atribuição vigente Jornada, sem alterar seu nível administrativo. Validação em produção: 3 contas Jornada acessaram os 14 departamentos; 5 contas comuns mantiveram escopo; acesso anônimo negado.
 
-- Cada pasta de departamento contém Treinamentos, Escala e Insights. Escala e Insights são pastas vazias reservadas para futuras funcionalidades. A lista de seções é extensível. A rota anterior `?section=training` continua abrindo Departamentos.
+- Cada pasta de departamento contém Treinamentos, Escala e Insights. Insights é uma pasta reservada. A implementação de Escala está na migração complementar e no módulo schedule.mjs. A lista de seções é extensível. A rota anterior `?section=training` continua abrindo Departamentos.
 - Migração complementar `db/design-department-folders.sql`: distingue vínculos pessoais e permissões de gerenciamento. Validação em produção: 34 contas autenticadas, 10 sem departamento, 22 com múltiplos vínculos, 13 com escopo de gerenciamento; acesso anônimo sem pastas.

@@ -1,3 +1,4 @@
+import {renderSchedule} from './schedule.mjs';
 // Private training area; all writes and reads use scoped RPCs and Storage RLS.
 export function normalizeVideo(value){
  const s=value.trim();if(!s)return null;
@@ -70,6 +71,10 @@ export async function renderTraining({client,output,status,live}){
  const grid=node('div',null,'department-grid');
  for(const s of DEPARTMENT_SECTIONS)grid.append(folder(s.label,async()=>{section=s.key;draw();}));
  body.append(grid);return;
+ }
+ if(section==='schedule'){
+ const spot=node('div',null,'schedule-host');body.append(spot);const d=selected;const sessionLive=()=>live()&&spot.isConnected&&selected===d&&section==='schedule';
+ renderSchedule({client,department:d,manage:managementView&&departments.find(x=>x.department===d)?.can_manage===true,output:spot,live:sessionLive,guard}).catch(e=>{if(sessionLive())spot.append(node('p',e.message||'Não foi possível carregar a escala.','training-feedback'));});return;
  }
  if(section!=='training'){
  const empty=panel();empty.append(node('h3',DEPARTMENT_SECTIONS.find(s=>s.key===section)?.label),node('p','Nenhum conteúdo disponível nesta pasta.','department-empty'));body.append(empty);return;
